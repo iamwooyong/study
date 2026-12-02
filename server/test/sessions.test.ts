@@ -1,0 +1,611 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  generateCorrections,
+  generatePartnerReply,
+} from '../src/claude/client.ts';
+import { pool } from '../src/db.ts';
+import { DIFFICULTY_LEVELS } from '../src/domain/enums.ts';
+import { loadLearningSession } from '../src/features/sessions/service.ts';
+import {
+  addUtterances,
+  api,
+  createLoggedIn,
+  createSession,
+  createTheme,
+  useTestApp,
+} from './helpers.ts';
+
+vi.mock('../src/claude/client.ts', () => ({
+  generatePartnerReply: vi.fn(),
+  generateCorrections: vi.fn(),
+}));
+
+useTestApp();
+
+const NOW = '2026-12-03T01:00:00.000Z';
+
+beforeEach(() => {
+  vi.mocked(generatePartnerReply)
+    .mockReset()
+    .mockResolvedValue('Nice! Tell me more.');
+  vi.mocked(generateCorrections).mockReset().mockResolvedValue([]);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+const err = (code: string, message: string) => ({ error: { code, message } });
+const VALIDATION = err('VALIDATION_ERROR', '입력값을 확인해 주세요.');
+const FORBIDDEN = err('FORBIDDEN', '권한이 없어요.');
+const UNAUTH = err('UNAUTHENTICATED', '로그인이 필요해요.');
+const NOT_FOUND = err('NOT_FOUND', '찾을 수 없어요.');
+const ALREADY = err('SESSION_ALREADY_IN_PROGRESS', '진행 중인 학습이 있어요.');
+const NOT_IN_PROGRESS = err('SESSION_NOT_IN_PROGRESS', '이미 끝난 학습이에요.');
+
+const learner = () => createLoggedIn({ loginId: 'mj2012', nickname: '민준' });
+const admin = () => createLoggedIn({ loginId: 'admin', role: 'ADMIN' });
+const start = (cookie: string | undefined, body: unknown) =>
+  api('POST', '/api/sessions', { cookie, body });
+const current = (cookie?: string) =>
+  api('GET', '/api/sessions/current', { cookie });
+const speak = (cookie: string | undefined, sessionId: string, body: unknown) =>
+  api('POST', `/api/sessions/${sessionId}/utterances`, { cookie, body });
+
+const count = async (sql: string, params: unknown[] = []) =>
+  (await pool.query<{ n: number }>(`SELECT count(*)::int AS n ${sql}`, params))
+    .rows[0]?.n;
+/** 거부 케이스에서 DB가 그대로인지 보기 위한 스냅샷 */
+const snapshot = async () => ({
+  sessions: (await pool.query('SELECT * FROM learning_session ORDER BY id'))
+    .rows,
+  themes: (await pool.query('SELECT id, name, type FROM theme ORDER BY id'))
+    .rows,
+  utterances: (await pool.query('SELECT * FROM utterance ORDER BY id')).rows,
+  members: (await pool.query('SELECT * FROM member ORDER BY id')).rows,
+});
+const inProgressCount = (memberId: string) =>
+  count(
+    "FROM learning_session WHERE member_id = $1 AND status = 'IN_PROGRESS'",
+    [memberId],
+  );
+const utteranceCount = (sessionId: string) =>
+  count('FROM utterance WHERE session_id = $1', [sessionId]);
+
+describe('BE-07 POST /api/sessions (FR-06, FR-07, FR-08)', () => {
+  it('AC-08-4 / AC-06-3 / PA-06: PRESET 테마로 시작하면 201, IN_PROGRESS로 언어·난이도가 저장되고 회원 행은 그대로다', async () => {
+    const me = await learner();
+    const travel = await createTheme('여행');
+    const memberBefore = (await snapshot()).members;
+
+    const res = await start(me.cookie, {
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+      themeId: travel,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      id: expect.any(String),
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+      theme: { id: travel, name: '여행', type: 'PRESET' },
+      status: 'IN_PROGRESS',
+      startedAt: NOW,
+      endedAt: null,
+    });
+
+    const { rows } = await pool.query(
+      'SELECT member_id, target_language, difficulty_level, theme_id, status, started_at, ended_at FROM learning_session WHERE id = $1',
+      [res.body.id],
+    );
+    expect(rows).toEqual([
+      {
+        member_id: me.id,
+        target_language: 'JA',
+        difficulty_level: 'MIDDLE_SCHOOL',
+        theme_id: travel,
+        status: 'IN_PROGRESS',
+        started_at: new Date(NOW),
+        ended_at: null,
+      },
+    ]);
+    // PA-06: 언어·난이도는 회원이 아니라 세션에 저장된다
+    expect((await snapshot()).members).toEqual(memberBefore);
+  });
+
+  it.each(DIFFICULTY_LEVELS)(
+    'BR-18 / AC-06-2: 난이도 %s는 허용된다',
+    async (level) => {
+      const me = await learner();
+      const travel = await createTheme('여행');
+      const res = await start(me.cookie, {
+        targetLanguage: 'EN',
+        difficultyLevel: level,
+        themeId: travel,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.difficultyLevel).toBe(level);
+    },
+  );
+
+  describe('SC-06 대체 입력: 400 VALIDATION_ERROR, DB 상태 불변', () => {
+    const cases: [string, (preset: string, custom: string) => unknown][] = [
+      [
+        'AC-08-1 / BR-05: 테마 누락',
+        () => ({ targetLanguage: 'EN', difficultyLevel: 'KINDERGARTEN' }),
+      ],
+      [
+        'BR-05: 언어 누락',
+        (p) => ({ difficultyLevel: 'KINDERGARTEN', themeId: p }),
+      ],
+      ['BR-05: 난이도 누락', (p) => ({ targetLanguage: 'EN', themeId: p })],
+      [
+        'AC-06-1 / BR-06: 언어 ZH',
+        (p) => ({
+          targetLanguage: 'ZH',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: p,
+        }),
+      ],
+      [
+        'BR-06: 언어 소문자 en',
+        (p) => ({
+          targetLanguage: 'en',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: p,
+        }),
+      ],
+      [
+        'AC-06-2 / BR-18: 난이도 UNIVERSITY',
+        (p) => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'UNIVERSITY',
+          themeId: p,
+        }),
+      ],
+      [
+        'BR-05: themeId와 customThemeName을 둘 다 줌',
+        (p) => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: p,
+          customThemeName: '축구',
+        }),
+      ],
+      [
+        'BR-07: CUSTOM 테마 id를 themeId로 줌',
+        (_p, c) => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: c,
+        }),
+      ],
+      [
+        'BR-07: 없는 themeId',
+        () => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: '999999',
+        }),
+      ],
+      [
+        'themeId가 숫자 타입',
+        (p) => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: Number(p),
+        }),
+      ],
+      [
+        'themeId 형식 오류 abc',
+        () => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          themeId: 'abc',
+        }),
+      ],
+      [
+        'customThemeName이 문자열이 아님',
+        () => ({
+          targetLanguage: 'EN',
+          difficultyLevel: 'KINDERGARTEN',
+          customThemeName: 123,
+        }),
+      ],
+      ['본문이 배열', () => []],
+      ['본문 없음', () => undefined],
+    ];
+    it.each(cases)('%s', async (_label, makeBody) => {
+      const me = await learner();
+      const preset = await createTheme('여행');
+      const custom = await createTheme('우리집 강아지', 'CUSTOM');
+      const before = await snapshot();
+
+      const res = await start(me.cookie, makeBody(preset, custom));
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual(VALIDATION);
+      expect(await snapshot()).toEqual(before);
+    });
+  });
+
+  it('AC-07-2 / BR-17: " 축구 "는 CUSTOM 테마 "축구"로 저장된다', async () => {
+    const me = await learner();
+    const res = await start(me.cookie, {
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+      customThemeName: ' 축구 ',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.theme).toEqual({
+      id: expect.any(String),
+      name: '축구',
+      type: 'CUSTOM',
+    });
+    const { rows } = await pool.query(
+      'SELECT t.id, t.name, t.type FROM learning_session s JOIN theme t ON t.id = s.theme_id WHERE s.id = $1',
+      [res.body.id],
+    );
+    expect(rows).toEqual([
+      { id: res.body.theme.id, name: '축구', type: 'CUSTOM' },
+    ]);
+  });
+
+  it.each([
+    ['20자', '가'.repeat(20)],
+    ['앞뒤 공백 + 20자', `  ${'가'.repeat(20)}  `],
+    ['이모지 20개 (코드 포인트 기준)', '😀'.repeat(20)],
+  ])('AC-07-3 / BR-17 / SC-07: %s는 201', async (_label, name) => {
+    const me = await learner();
+    const res = await start(me.cookie, {
+      targetLanguage: 'EN',
+      difficultyLevel: 'ADULT_BEGINNER',
+      customThemeName: name,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.theme.name).toBe(name.trim());
+  });
+
+  it.each([
+    ['빈 문자열', ''],
+    ['공백만', '   '],
+    ['21자', '가'.repeat(21)],
+  ])(
+    'AC-07-3 / BR-17 / SC-07: %s는 400이고 테마·세션이 생기지 않는다',
+    async (_label, name) => {
+      const me = await learner();
+      const before = await snapshot();
+      const res = await start(me.cookie, {
+        targetLanguage: 'EN',
+        difficultyLevel: 'ADULT_BEGINNER',
+        customThemeName: name,
+      });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual(VALIDATION);
+      expect(await snapshot()).toEqual(before);
+    },
+  );
+
+  it('AC-08-2 / BR-14 / A-10: ADMIN이 시작하면 403이고 세션이 생기지 않는다', async () => {
+    const a = await admin();
+    const travel = await createTheme('여행');
+    const before = await snapshot();
+    const res = await start(a.cookie, {
+      targetLanguage: 'EN',
+      difficultyLevel: 'KINDERGARTEN',
+      themeId: travel,
+    });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual(FORBIDDEN);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('로그인하지 않으면 401', async () => {
+    const travel = await createTheme('여행');
+    const res = await start(undefined, {
+      targetLanguage: 'EN',
+      difficultyLevel: 'KINDERGARTEN',
+      themeId: travel,
+    });
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual(UNAUTH);
+    expect(await count('FROM learning_session')).toBe(0);
+  });
+
+  it('BR-14 / AC-08-3 / SC-14: IN_PROGRESS 세션이 있으면 새 시작은 409이고 직접 입력 테마도 남지 않는다', async () => {
+    const me = await learner();
+    const existing = await createSession(me.id, {
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+    });
+    const before = await snapshot();
+
+    const res = await start(me.cookie, {
+      targetLanguage: 'EN',
+      difficultyLevel: 'KINDERGARTEN',
+      customThemeName: '우주',
+    });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual(ALREADY);
+    // 트랜잭션 롤백으로 CUSTOM 테마 INSERT도 취소된다
+    expect(await snapshot()).toEqual(before);
+    // SC-14 사후 조건: 기존 세션이 그대로 진행 중이다
+    const cur = await current(me.cookie);
+    expect(cur.body.learningSession.id).toBe(existing);
+    expect(cur.body.learningSession.targetLanguage).toBe('JA');
+  });
+
+  it('BR-14: COMPLETED 세션만 있거나 다른 회원이 진행 중이면 새로 시작할 수 있다', async () => {
+    const me = await learner();
+    const other = await createLoggedIn({ loginId: 'kid01' });
+    await createSession(me.id, { status: 'COMPLETED' });
+    await createSession(other.id);
+    const travel = await createTheme('여행');
+
+    const res = await start(me.cookie, {
+      targetLanguage: 'EN',
+      difficultyLevel: 'KINDERGARTEN',
+      themeId: travel,
+    });
+    expect(res.status).toBe(201);
+    expect(await inProgressCount(me.id)).toBe(1);
+  });
+
+  it('원칙 4.4 동시성 / NFR-04: 같은 회원이 POST 2건을 동시에 보내면 [201, 409]이고 IN_PROGRESS는 1행이다', async () => {
+    const me = await learner();
+    const body = {
+      targetLanguage: 'EN',
+      difficultyLevel: 'KINDERGARTEN',
+      customThemeName: '축구',
+    };
+    const results = await Promise.all([
+      start(me.cookie, body),
+      start(me.cookie, body),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.status === 409)?.body).toEqual(ALREADY);
+    expect(await inProgressCount(me.id)).toBe(1);
+    // 실패한 쪽의 CUSTOM 테마는 롤백된다
+    expect(await count("FROM theme WHERE type = 'CUSTOM'")).toBe(1);
+  });
+
+  it('제약 직접 확인: SQL로 두 번째 IN_PROGRESS를 INSERT하면 23505 learning_session_one_in_progress_per_member', async () => {
+    const me = await learner();
+    const travel = await createTheme('여행');
+    await createSession(me.id, { themeId: travel });
+    await expect(
+      pool.query(
+        `INSERT INTO learning_session (member_id, target_language, difficulty_level, theme_id, status, started_at)
+         VALUES ($1, 'EN', 'KINDERGARTEN', $2, 'IN_PROGRESS', now())`,
+        [me.id, travel],
+      ),
+    ).rejects.toMatchObject({
+      code: '23505',
+      constraint: 'learning_session_one_in_progress_per_member',
+    });
+    expect(await inProgressCount(me.id)).toBe(1);
+  });
+});
+
+describe('BE-07 GET /api/sessions/current (FR-08, SC-14)', () => {
+  it('loadLearningSession: 없는 세션 id면 null', async () => {
+    expect(await loadLearningSession('999999')).toBeNull();
+  });
+
+  it('SC-14 2단계: 진행 중 세션과 기존 발화 3개, 발화 수 3을 준다', async () => {
+    const me = await learner();
+    const soccer = await createTheme('축구', 'CUSTOM');
+    const sid = await createSession(me.id, {
+      themeId: soccer,
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+      startedAt: new Date('2026-12-03T00:50:00.000Z'),
+    });
+    const ids = await addUtterances(
+      sid,
+      3,
+      'LEARNER',
+      new Date('2026-12-03T00:55:00.000Z'),
+    );
+
+    const res = await current(me.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      learningSession: {
+        id: sid,
+        targetLanguage: 'JA',
+        difficultyLevel: 'MIDDLE_SCHOOL',
+        theme: { id: soccer, name: '축구', type: 'CUSTOM' },
+        status: 'IN_PROGRESS',
+        startedAt: '2026-12-03T00:50:00.000Z',
+        endedAt: null,
+        utterances: ids.map((id, i) => ({
+          id,
+          speaker: 'LEARNER',
+          text: `utterance ${i + 1}`,
+          spokenAt: '2026-12-03T00:55:00.000Z',
+        })),
+        learnerUtteranceCount: 3,
+      },
+    });
+  });
+
+  it('발화는 spokenAt, id 순이고 learnerUtteranceCount는 LEARNER만 센다', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    // id 순과 시각 순을 일부러 엇갈리게 넣는다
+    const [late] = await addUtterances(
+      sid,
+      1,
+      'LEARNER',
+      new Date('2026-12-03T00:59:00.000Z'),
+    );
+    const [partner] = await addUtterances(
+      sid,
+      1,
+      'PARTNER',
+      new Date('2026-12-03T00:58:00.000Z'),
+    );
+    const [early] = await addUtterances(
+      sid,
+      1,
+      'LEARNER',
+      new Date('2026-12-03T00:58:00.000Z'),
+    );
+
+    const res = await current(me.cookie);
+    expect(res.status).toBe(200);
+    expect(
+      res.body.learningSession.utterances.map((u: { id: string }) => u.id),
+    ).toEqual([partner, early, late]);
+    expect(res.body.learningSession.learnerUtteranceCount).toBe(2);
+  });
+
+  it('진행 중 세션이 없으면 {learningSession: null} (COMPLETED·타인 세션은 무시)', async () => {
+    const me = await learner();
+    const other = await createLoggedIn({ loginId: 'kid01' });
+    expect((await current(me.cookie)).body).toEqual({ learningSession: null });
+
+    await createSession(me.id, { status: 'COMPLETED' });
+    await createSession(other.id);
+    const res = await current(me.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ learningSession: null });
+  });
+
+  it('ADMIN이면 403, 로그인하지 않으면 401', async () => {
+    const a = await admin();
+    const forbidden = await current(a.cookie);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body).toEqual(FORBIDDEN);
+
+    const unauth = await current();
+    expect(unauth.status).toBe(401);
+    expect(unauth.body).toEqual(UNAUTH);
+  });
+});
+
+describe('BE-08 POST /api/sessions/:id/utterances (FR-09)', () => {
+  it('AC-09-1: 정상 텍스트는 trim해서 LEARNER 발화로 저장되고 201', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    await addUtterances(sid, 2, 'LEARNER');
+    await addUtterances(sid, 1, 'PARTNER');
+
+    const res = await speak(me.cookie, sid, { text: '  Hello there  ' });
+    expect(res.status).toBe(201);
+    expect(res.body.learnerUtterance).toEqual({
+      id: expect.any(String),
+      speaker: 'LEARNER',
+      text: 'Hello there',
+      spokenAt: NOW,
+    });
+    expect(res.body.learnerUtteranceCount).toBe(3);
+
+    const { rows } = await pool.query(
+      'SELECT session_id, speaker, text, spoken_at FROM utterance WHERE id = $1',
+      [res.body.learnerUtterance.id],
+    );
+    expect(rows).toEqual([
+      {
+        session_id: sid,
+        speaker: 'LEARNER',
+        text: 'Hello there',
+        spoken_at: new Date(NOW),
+      },
+    ]);
+  });
+
+  it.each([
+    ['500자', 'a'.repeat(500)],
+    ['이모지 500개 (코드 포인트 기준)', '😀'.repeat(500)],
+  ])('AC-09-1: %s는 성공한다 (경계)', async (_label, text) => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    const res = await speak(me.cookie, sid, { text });
+    expect(res.status).toBe(201);
+    expect(res.body.learnerUtterance.text).toBe(text);
+    expect(await utteranceCount(sid)).toBe(1);
+  });
+
+  it.each([
+    ['0자', { text: '' }],
+    ['공백만', { text: '   ' }],
+    ['501자', { text: 'a'.repeat(501) }],
+    ['text 누락', {}],
+    ['text가 문자열이 아님', { text: 123 }],
+    ['본문 없음', undefined],
+  ])('AC-09-1: %s는 400이고 발화가 추가되지 않는다', async (_label, body) => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    await addUtterances(sid, 1);
+    const before = await snapshot();
+    const res = await speak(me.cookie, sid, body);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(VALIDATION);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('AC-09-3 / BR-13 / SC-18 #6: 본인의 COMPLETED 세션이면 409이고 발화 수가 그대로다', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    await addUtterances(sid, 2);
+    await pool.query(
+      "UPDATE learning_session SET status = 'COMPLETED', ended_at = $2 WHERE id = $1",
+      [sid, new Date(NOW)],
+    );
+    const before = await snapshot();
+
+    const res = await speak(me.cookie, sid, { text: 'one more' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual(NOT_IN_PROGRESS);
+    expect(await utteranceCount(sid)).toBe(2);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('SC-18 #5 / DQ-04: 타인 세션에 보내면 404이고 발화가 추가되지 않는다', async () => {
+    const me = await learner();
+    const other = await createLoggedIn({ loginId: 'kid01' });
+    const sid = await createSession(other.id);
+    const before = await snapshot();
+
+    const res = await speak(me.cookie, sid, { text: 'hello' });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('SC-18 #5: 타인의 COMPLETED 세션도 409가 아니라 404 (존재 여부를 숨긴다)', async () => {
+    const me = await learner();
+    const other = await createLoggedIn({ loginId: 'kid01' });
+    const sid = await createSession(other.id, { status: 'COMPLETED' });
+    const res = await speak(me.cookie, sid, { text: 'hello' });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+  });
+
+  it.each([
+    ['없는 id', '999999'],
+    ['형식 오류 abc', 'abc'],
+    ['19자리 숫자', '1234567890123456789'],
+  ])('DQ-04: %s는 404', async (_label, id) => {
+    const me = await learner();
+    const res = await speak(me.cookie, id, { text: 'hello' });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+    expect(await count('FROM utterance')).toBe(0);
+  });
+
+  it('ADMIN이면 403, 로그인하지 않으면 401이고 발화가 추가되지 않는다', async () => {
+    const me = await learner();
+    const a = await admin();
+    const sid = await createSession(me.id);
+
+    const forbidden = await speak(a.cookie, sid, { text: 'hello' });
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body).toEqual(FORBIDDEN);
+
+    const unauth = await speak(undefined, sid, { text: 'hello' });
+    expect(unauth.status).toBe(401);
+    expect(unauth.body).toEqual(UNAUTH);
+
+    expect(await utteranceCount(sid)).toBe(0);
+  });
+});

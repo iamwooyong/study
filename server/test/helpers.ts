@@ -11,7 +11,15 @@ import {
 } from 'vitest';
 import { app } from '../src/app.ts';
 import { pool } from '../src/db.ts';
-import type { MemberRole, MemberStatus } from '../src/domain/enums.ts';
+import type {
+  DifficultyLevel,
+  MemberRole,
+  MemberStatus,
+  SessionStatus,
+  Speaker,
+  TargetLanguage,
+  ThemeType,
+} from '../src/domain/enums.ts';
 import { hashPassword } from '../src/features/auth/service.ts';
 
 // ---- W1 (BE-02) ----
@@ -172,4 +180,73 @@ export async function createLoggedIn(
     loginId: m.loginId,
     cookie: await login(m.loginId, m.password),
   };
+}
+
+// ---- W4 (BE-07) ----
+
+/** SQL로 테마를 만들고 id를 돌려준다. 기본 PRESET. */
+export async function createTheme(
+  name: string,
+  type: ThemeType = 'PRESET',
+): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
+    'INSERT INTO theme (name, type) VALUES ($1, $2) RETURNING id',
+    [name, type],
+  );
+  return (rows[0] as { id: string }).id;
+}
+
+/** SQL로 학습 세션을 만든다. themeId가 없으면 PRESET '여행'을 만들어 쓴다. */
+export async function createSession(
+  memberId: string,
+  opts: {
+    status?: SessionStatus;
+    themeId?: string;
+    targetLanguage?: TargetLanguage;
+    difficultyLevel?: DifficultyLevel;
+    startedAt?: Date;
+    endedAt?: Date | null;
+  } = {},
+): Promise<string> {
+  const status = opts.status ?? 'IN_PROGRESS';
+  const startedAt = opts.startedAt ?? new Date();
+  const endedAt =
+    opts.endedAt !== undefined
+      ? opts.endedAt
+      : status === 'COMPLETED'
+        ? startedAt
+        : null;
+  const themeId = opts.themeId ?? (await createTheme('여행'));
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO learning_session (member_id, target_language, difficulty_level, theme_id, status, started_at, ended_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [
+      memberId,
+      opts.targetLanguage ?? 'EN',
+      opts.difficultyLevel ?? 'KINDERGARTEN',
+      themeId,
+      status,
+      startedAt,
+      endedAt,
+    ],
+  );
+  return (rows[0] as { id: string }).id;
+}
+
+/** SQL로 발화 count개를 넣고 id를 순서대로 돌려준다. 텍스트는 'utterance 1'부터. */
+export async function addUtterances(
+  sessionId: string,
+  count: number,
+  speaker: Speaker = 'LEARNER',
+  spokenAt: Date = new Date(),
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 1; i <= count; i++) {
+    const { rows } = await pool.query<{ id: string }>(
+      'INSERT INTO utterance (session_id, speaker, text, spoken_at) VALUES ($1, $2, $3, $4) RETURNING id',
+      [sessionId, speaker, `utterance ${i}`, spokenAt],
+    );
+    ids.push((rows[0] as { id: string }).id);
+  }
+  return ids;
 }

@@ -484,16 +484,16 @@ flowchart LR
 - `test/sessions.test.ts`.
 
 **완료 조건**
-- [ ] AC-08-4, AC-06-3: 세션이 `IN_PROGRESS`로 생기고 언어·난이도가 세션에 저장된다. 회원 행은 바뀌지 않는다 (PA-06).
-- [ ] SC-06 대체 입력: 테마 누락(AC-08-1), 언어 `ZH`(AC-06-1), 난이도 `UNIVERSITY`(AC-06-2)는 모두 거부된다.
-- [ ] AC-07-2, AC-07-3
+- [x] AC-08-4, AC-06-3: 세션이 `IN_PROGRESS`로 생기고 언어·난이도가 세션에 저장된다. 회원 행은 바뀌지 않는다 (PA-06).
+- [x] SC-06 대체 입력: 테마 누락(AC-08-1), 언어 `ZH`(AC-06-1), 난이도 `UNIVERSITY`(AC-06-2)는 모두 거부된다.
+- [x] AC-07-2, AC-07-3
   - `" 축구 "`는 `CUSTOM` 테마 `"축구"`로 저장된다 (도메인 6.1 BR-17).
   - 공백만, 21자는 거부, 20자는 성공한다 (SC-07).
-- [ ] AC-08-2: `ADMIN`이 시작하면 403이다.
-- [ ] 도메인 6.1 BR-14: `IN_PROGRESS` 세션이 있으면 새 시작이 409로 거부된다.
-- [ ] 동시성(원칙 4.4): 같은 회원으로 `POST /api/sessions` 2건을 `Promise.all`로 보내면 201 1건과 409 1건이 나오고 `IN_PROGRESS` 행은 1개다.
-- [ ] 제약 직접 확인: 서비스를 거치지 않고 SQL로 두 번째 `IN_PROGRESS`를 INSERT하면 `23505`이고, 제약 이름이 `learning_session_one_in_progress_per_member`다.
-- [ ] `GET /api/sessions/current`가 기존 발화와 발화 수를 준다 (SC-14 2단계).
+- [x] AC-08-2: `ADMIN`이 시작하면 403이다.
+- [x] 도메인 6.1 BR-14: `IN_PROGRESS` 세션이 있으면 새 시작이 409로 거부된다.
+- [x] 동시성(원칙 4.4): 같은 회원으로 `POST /api/sessions` 2건을 `Promise.all`로 보내면 201 1건과 409 1건이 나오고 `IN_PROGRESS` 행은 1개다.
+- [x] 제약 직접 확인: 서비스를 거치지 않고 SQL로 두 번째 `IN_PROGRESS`를 INSERT하면 `23505`이고, 제약 이름이 `learning_session_one_in_progress_per_member`다.
+- [x] `GET /api/sessions/current`가 기존 발화와 발화 수를 준다 (SC-14 2단계).
 
 #### BE-08 발화 저장 API (텍스트)
 
@@ -508,9 +508,9 @@ flowchart LR
 - 대화 상대 응답은 BE-10에서 붙인다.
 
 **완료 조건**
-- [ ] AC-09-1: 정상 텍스트는 `LEARNER` 발화로 저장된다. 0자, 공백만, 501자는 거부된다.
-- [ ] AC-09-3: 본인의 `COMPLETED` 세션에 보내면 거부되고 발화 수가 바뀌지 않는다 (SC-18 #6, BR-13). 테스트에서는 세션 상태를 SQL로 바꿔 준비한다.
-- [ ] 타인 세션에 보내면 404이다 (SC-18 #5, DQ-04).
+- [x] AC-09-1: 정상 텍스트는 `LEARNER` 발화로 저장된다. 0자, 공백만, 501자는 거부된다.
+- [x] AC-09-3: 본인의 `COMPLETED` 세션에 보내면 거부되고 발화 수가 바뀌지 않는다 (SC-18 #6, BR-13). 테스트에서는 세션 상태를 SQL로 바꿔 준비한다.
+- [x] 타인 세션에 보내면 404이다 (SC-18 #5, DQ-04).
 
 #### BE-09 Claude 클라이언트·프롬프트·교정 파서
 
