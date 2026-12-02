@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.6 |
+| 버전 | v0.9 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.5), `docs/2-PRD.md` (DOC-PRD-01 v0.5), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.2), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.2) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.4), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -21,10 +21,13 @@
 | v0.4 | 2026-12-03 | 배포 플랫폼을 **Vercel**로 변경(DQ-01 재결정): 프론트·백엔드를 각각 Vercel 프로젝트로 분리 배포, 백엔드는 Vercel Functions(Node.js, Fluid compute)에서 Express 실행, DB는 Neon(Vercel 마켓플레이스) PostgreSQL, `pg.Pool` 복원, `.env` 복원, Cloudflare 전용 항목(wrangler, Hyperdrive, `cloudflare:*`) 제거. 요금제는 DQ-10 |
 | v0.5 | 2026-12-03 | 기술 스택 정합성 검토 반영: 6.3의 Worker 잔재 문구 제거, CI 언급 정리(4.7과 일치), 배포 순서에 "push 전 마이그레이션" 명시(5.8), 쿠키 속성을 환경변수 기준으로 정리(5.3), API 개수 14개로 정정, 기반 문서 버전 갱신 |
 | v0.6 | 2026-12-03 | Vercel 미리보기(Preview) 배포 주소 CORS 허용: `CORS_ORIGIN_PATTERN`(Preview 백엔드 전용, 운영 금지), Preview용 DB 분리·쿠키 설정, 테스트 추가 (5.1, 5.9, 5.10, DQ-11) |
+| v0.7 | 2026-12-03 | React 버전을 18로 명시(2.5, PRD v0.6 9.4와 일치), 기반 문서 PRD 버전 갱신 |
+| v0.8 | 2026-12-03 | 문서 간 정합성 검토 반영: DQ-03 권장안 표기, DA-10(로그인 순서)·DA-11(테마 목록) 기록, DA-01·DQ-02·DQ-07 문구 정리, API 16개·도메인 테이블 7개, 마이그레이션 예시, 테스트 파일명·트리(`rules.test.ts`, `cors.test.ts`), 도메인 장 참조 명확화, ID 체계 목록, 기반 문서 버전 갱신 |
+| v0.9 | 2026-12-03 | 미결 결정: DQ-02(scrypt), DQ-03(종료 API 멱등 + 도장 결과 응답), DQ-04(404), DQ-05(Claude 호출 API를 NFR-02에서 제외). DA-02·DA-03·DA-10의 PRD 반영 표시, 기반 문서 버전 갱신 |
 
 **작성 원칙**
 
-- 용어와 ID(R/NF/BR/A/Q, FR/AC/NFR/PA/PQ/RK, SC/SA/G, W)는 기반 문서를 그대로 쓴다. 이 문서에서 새로 부여하는 ID는 **가정 `DA-xx`**, **미결 `DQ-xx`** 두 가지뿐이다(7장). 원칙은 장·번호로 참조한다(`P-xx`는 시나리오 문서의 사용자 ID라 쓰지 않는다).
+- 용어와 ID(R/NF/BR/A/Q/UC, FR/AC/NFR/PA/PQ/RK/KPI/C, SC/SA/G/P, W)는 기반 문서를 그대로 쓴다. 이 문서에서 새로 부여하는 ID는 **가정 `DA-xx`**, **미결 `DQ-xx`** 두 가지뿐이다(7장). 원칙은 장·번호로 참조한다(`P-xx`는 시나리오 문서의 사용자 ID라 쓰지 않는다).
 - 기반 문서와 충돌하면 기반 문서를 우선하고, 충돌·추가 결정은 7장에 기록한다.
 - 이 문서는 "어떻게 나누고 어디에 두는가"만 정한다. 화면 문구·API 응답 상세는 다루지 않는다.
 
@@ -50,14 +53,14 @@
 | 피하는 것 | 이유 | 도입 기준 (나중에 필요해지면) |
 |---|---|---|
 | 마이크로서비스, 별도 워커/큐 | 동시 5명(PA-05)에 배포 단위만 늘어난다. | 교정 생성 등 긴 작업이 요청 타임아웃을 넘기거나 동시 사용자가 수십 명 이상일 때 큐 도입 |
-| 클린 아키텍처 풀 레이어(엔티티/유스케이스/어댑터/프레젠터) | 엔티티 7개·API 14개 규모에서 파일만 4배가 된다. | 같은 도메인 로직을 HTTP 외 진입점(배치, 메시지)에서도 써야 할 때 |
+| 클린 아키텍처 풀 레이어(엔티티/유스케이스/어댑터/프레젠터) | 도메인 테이블 7개·API 16개 규모에서 파일만 4배가 된다. | 같은 도메인 로직을 HTTP 외 진입점(배치, 메시지)에서도 써야 할 때 |
 | DI 컨테이너 | 교체할 구현이 Claude 클라이언트 하나뿐이고, 테스트는 모듈 모킹으로 충분하다. | 같은 인터페이스의 실제 구현이 2개 이상 공존할 때 |
 | 리포지토리 인터페이스 / 테이블마다 리포지토리 클래스 | DB를 바꿀 계획이 없고, SQL은 서비스 함수 안에 있어야 읽기 쉽다. | 같은 쿼리를 3곳 이상에서 쓰면 그 쿼리만 함수로 뽑는다 |
 | ORM | 부분 유니크 인덱스·`ON CONFLICT`·KST 변환은 어차피 SQL로 쓴다(2.5). | 테이블이 수십 개로 늘고 단순 CRUD가 대부분일 때 |
 | 전역 상태관리 라이브러리(Redux, Zustand 등) | 화면 간 공유 상태는 "로그인한 회원" 하나뿐이다. | 3개 이상 화면이 같은 서버 데이터를 수정·공유할 때 TanStack Query 먼저 검토 |
 | Redis 캐시 | DB 부하가 없는 규모(NFR-02 p95 500ms는 인덱스로 충분). | 측정한 p95가 목표를 넘고 원인이 반복 조회일 때 |
 | 공용 패키지(`packages/shared`) | enum 상수 몇 줄을 공유하려고 빌드·모듈 해석 설정이 늘어난다(6.1). | 프론트·백엔드가 공유할 로직(검증 등)이 100줄을 넘을 때 |
-| GraphQL, OpenAPI 코드 생성 | API 14개(PRD 9.3)를 손으로 쓰는 편이 빠르다. | 외부 클라이언트가 생기거나 API가 30개를 넘을 때 |
+| GraphQL, OpenAPI 코드 생성 | API 16개(PRD 9.3 표 14행)를 손으로 쓰는 편이 빠르다. | 외부 클라이언트가 생기거나 API가 30개를 넘을 때 |
 
 ---
 
@@ -104,7 +107,7 @@
 | 발화 (FR-09) | (1) `LEARNER` 발화 INSERT(세션 `IN_PROGRESS`·소유권 조건) 커밋 → (2) Claude 호출 → (3) `PARTNER` 발화 INSERT(다시 `IN_PROGRESS` 조건). (2) 실패 시 (1)은 남고 오류 응답 | AC-09-5, BR-13, G-06 |
 | 종료 (FR-10, FR-12) | (1) 트랜잭션: 세션 `COMPLETED`·`ended_at` 갱신, 리포트 INSERT, 인정 세션이면 도장 `INSERT ... ON CONFLICT DO NOTHING` → (2) Claude로 교정 생성 → (3) 교정 INSERT. (2)(3) 실패 시 교정 0건 리포트로 남고 로그만 기록 | BR-08, BR-10, AC-10-4, PRD 9.2 |
 
-- 종료 API 재호출 시 이미 `COMPLETED`면 기존 리포트를 그대로 돌려준다(멱등, G-12 제안 채택, DQ-03).
+- 종료 API 재호출 시 이미 `COMPLETED`면 기존 리포트를 그대로 돌려준다(멱등, DQ-03 결정, PRD AC-10-6). 응답에는 리포트와 도장 결과·오늘 도장 여부·연속 학습일을 담는다(PRD AC-10-7).
 
 **PostgreSQL (`server/src/db.ts`)**
 
@@ -162,11 +165,11 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | DB 접근 | **순수 SQL + `pg`(node-postgres)**, 쿼리 빌더·ORM 없음 | 핵심 정합성(부분 유니크 인덱스, `ON CONFLICT`, KST 변환)이 SQL 기능이다. 쿼리 수가 적어 빌더의 이득이 없다. |
 | 마이그레이션 | **번호 붙은 `.sql` 파일 + 직접 쓴 실행 스크립트(약 30줄)** | `schema_migrations` 테이블에 적용 이력만 기록한다. 도구를 배울 시간이 실행기를 쓰는 시간보다 길다. |
 | 인증 | **DB 세션 + HttpOnly 쿠키** (`auth_session` 테이블, 무작위 토큰의 SHA-256 해시 저장) | 로그아웃 즉시 무효화, 회원 상태 확인이 쉽다. JWT 서명·갱신 로직과 라이브러리가 필요 없다. NFR-05의 "DB 세션" 선택지. FE·BE 분리 배포이므로 CORS·쿠키 규칙은 5.10을 따른다. |
-| 비밀번호 해시 | **Node `crypto.scrypt`** (솔트 16바이트, `timingSafeEqual` 비교) | 표준 라이브러리, 네이티브 빌드 없음. NFR-06의 "bcrypt 등"에 해당(DQ-02). |
+| 비밀번호 해시 | **Node `crypto.scrypt`** (솔트 16바이트, `timingSafeEqual` 비교) | 표준 라이브러리, 네이티브 빌드 없음. NFR-06 권장 알고리즘(확정은 DQ-02). |
 | Claude 호출 | **`@anthropic-ai/sdk`** | 재시도·타임아웃·타입 제공. 직접 HTTP 호출보다 짧고 안전하다. |
 | 테스트 러너 | **Vitest** (프론트·백엔드 공통) | TS를 설정 없이 실행, 모듈 모킹(`vi.mock`)과 시각 고정(`vi.setSystemTime`)이 내장. Vite와 같은 계열이라 프론트 설정 공유. |
 | 린트/포맷 | **Biome** (린트 + 포맷 하나) | ESLint + Prettier + 플러그인 조합보다 의존성·설정 파일이 적다. |
-| 프론트 빌드 | **Vite + React** | 개발 서버 프록시(`/api`)와 정적 빌드가 기본 제공된다. |
+| 프론트 빌드 | **Vite + React 18** (18.x 고정, PRD 9.4) | 개발 서버 프록시(`/api`)와 정적 빌드가 기본 제공된다. `package.json`에 `react`·`react-dom`을 `^18`로 고정하고 19 전용 API(`use`, Actions, `ref` prop 등)는 쓰지 않는다. 새 라이브러리는 React 18 지원을 확인하고 추가한다(2.4). |
 | 라우팅 | **React Router** | 화면 8개(로그인, 가입, 홈, 닉네임, 학습 설정, 음성 대화, 리포트, 승인 대기 목록). 직접 구현할 이유가 없는 유일한 프론트 의존성. |
 | 스타일 | **일반 CSS 파일 하나 + 필요 시 CSS Modules(Vite 내장)** | 와이어프레임 1장의 분기점 1개(`768px`)만 쓴다. UI 라이브러리 불필요(PRD 11장 일정 원칙). |
 | 로컬 DB | **Docker Compose로 PostgreSQL 1개** (개발·테스트 DB 분리) | 동시성 테스트는 실제 PostgreSQL 제약이 필요하다(4.4). 메모리 DB 대체품은 부분 인덱스 동작이 다를 수 있다. |
@@ -216,7 +219,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | 일반 TS 파일 | kebab-case | `study-date.ts`, `client.ts` |
 | React 컴포넌트·페이지 | PascalCase, 파일당 컴포넌트 1개 | `ConversationPage.tsx`, `ConfirmSheet.tsx` |
 | 테스트 | 대상 파일명 + `.test.ts` | `study-date.test.ts`, `sessions.test.ts` |
-| 마이그레이션 | `NNN_설명.sql` (3자리 번호, snake_case) | `001_init.sql`, `002_add_auth_session.sql` |
+| 마이그레이션 | `NNN_설명.sql` (3자리 번호, snake_case) | `001_init.sql`, `002_add_stamp_index.sql` |
 
 ### 3.4 변수·함수·타입
 
@@ -261,11 +264,11 @@ export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
 | 타입 이름 | 값 | 근거 |
 |---|---|---|
 | `MemberRole` | `ADMIN`, `LEARNER` | 도메인 2장 |
-| `MemberStatus` | `PENDING`, `APPROVED`, `REJECTED` | 5.1 |
+| `MemberStatus` | `PENDING`, `APPROVED`, `REJECTED` | 도메인 5.1 |
 | `TargetLanguage` | `EN`, `JA` | BR-06 |
 | `DifficultyLevel` | 위 7개 | BR-18 |
 | `ThemeType` | `PRESET`, `CUSTOM` | 도메인 3장 Theme 유형(타입 이름은 DA-06) |
-| `SessionStatus` | `IN_PROGRESS`, `COMPLETED` | 5.2 |
+| `SessionStatus` | `IN_PROGRESS`, `COMPLETED` | 도메인 5.2 |
 | `Speaker` | `LEARNER`, `PARTNER` | 도메인 3장 Utterance |
 
 ### 3.7 API
@@ -303,7 +306,7 @@ export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
 |---|---|---|
 | BR-02 `PENDING` 로그인 거부 | 통합 | `test/auth.test.ts` |
 | BR-03 `LEARNER`의 승인 시도 거부 | 통합 | `test/admin.test.ts` |
-| BR-10 발화 4개 → 도장 없음 | 단위 + 통합 | `domain/stamp.test.ts`, `test/sessions-end.test.ts` |
+| BR-10 발화 4개 → 도장 없음 | 단위 + 통합 | `domain/rules.test.ts`, `test/sessions-end.test.ts` |
 | BR-10 10:00·15:00 인정 세션 → 도장 1개, 근거 10:00 | 통합 (시각 고정) | `test/sessions-end.test.ts` |
 | BR-10 23:50 시작·00:10 종료 → 12/3 도장 | 단위 + 통합 (시각 고정) | `domain/study-date.test.ts`, `test/sessions-end.test.ts` |
 | BR-14 `IN_PROGRESS` 있을 때 새 세션 거부 | 통합 + 동시성 | `test/sessions.test.ts` |
@@ -330,7 +333,7 @@ export const toStudyDate = (instant: Date): string =>
 | 테스트 | 방법 | 기대 결과 |
 |---|---|---|
 | 세션 동시 시작 (AC-08-3, SC-14 대체 입력) | 같은 회원으로 `POST /api/sessions` 2건을 `Promise.all` | 하나는 201, 하나는 409 `SESSION_ALREADY_IN_PROGRESS`. `IN_PROGRESS` 행 1개 |
-| 종료 동시 호출 (BR-08, G-12) | 같은 세션에 `POST /end` 2건 동시 | 둘 다 같은 리포트 반환 또는 하나 409. 리포트 1개, 도장 최대 1개 |
+| 종료 동시 호출 (BR-08, G-12) | 같은 세션에 `POST /end` 2건 동시 | 둘 다 같은 리포트 반환(멱등, DQ-03). 리포트 1개, 도장 최대 1개 |
 | 같은 날 도장 중복 (AC-12-2) | 도장 INSERT 2건을 서로 다른 커넥션에서 동시 | 1건만 남음 |
 | 제약 자체 | 서비스를 거치지 않고 SQL로 두 번째 `IN_PROGRESS` INSERT | `23505` 오류, 제약 이름 `learning_session_one_in_progress_per_member` |
 
@@ -416,7 +419,7 @@ export const toStudyDate = (instant: Date): string =>
 | 본인 리소스 | 경로가 `/api/me/...`이고 대상 ID를 **요청에서 받지 않음** | 닉네임 수정은 로그인 회원 ID만 사용(BR-04, SC-18 #3) |
 | 대량 할당 | 라우트에서 허용 필드만 꺼냄 | 가입 요청의 `role`·`status`는 무시, 항상 `LEARNER`/`PENDING`(BR-01, AC-14-2) |
 
-- 타인 리소스에 403이 아니라 404를 주는 이유: 다른 회원의 세션 ID 존재 여부를 알려 주지 않기 위해서다(DQ-04).
+- 타인 리소스에 403이 아니라 404를 주는 이유: 다른 회원의 세션 ID 존재 여부를 알려 주지 않기 위해서다(DQ-04 결정).
 - `GET /api/themes`는 `PRESET`만 반환한다. 다른 회원이 입력한 `CUSTOM` 테마가 노출되지 않게 한다(G-08 제안 채택).
 
 ### 5.5 입력 검증 위치
@@ -620,7 +623,7 @@ server/
 │   ├── index.ts              # Vercel 진입점: export default app (listen 없음)
 │   ├── server.ts             # 로컬 진입점: process.loadEnvFile() → app.listen(PORT)
 │   ├── app.ts                # Express 앱 조립 (CORS, 미들웨어, 라우터, 에러 핸들러). 정적 파일 서빙 없음. 테스트에서 재사용
-│   ├── config.ts             # 환경변수 읽기·검증
+│   ├── config.ts             # 환경변수 읽기·검증 (단위 테스트 config.test.ts 옆에 둠)
 │   ├── db.ts                 # pg Pool(max 3), query, withTransaction, DATE 타입 파서
 │   ├── log.ts                # JSON 한 줄 로거
 │   ├── http/
@@ -649,7 +652,8 @@ server/
     ├── me.test.ts
     ├── sessions.test.ts
     ├── sessions-end.test.ts
-    └── authorization.test.ts # SC-18 9건
+    ├── authorization.test.ts # SC-18 9건
+    └── cors.test.ts          # CORS·CSRF·미리보기 패턴 (5.10)
 ```
 
 | 폴더 | 역할 | 규칙 |
@@ -670,27 +674,29 @@ server/
 
 | ID | 가정 | 관련 |
 |---|---|---|
-| DA-01 | 로그인 상태는 DB 세션(`auth_session` 테이블) + HttpOnly 쿠키로 관리한다. PRD 10장 데이터 모델에 이 테이블을 추가한다 | NFR-05, G-11 |
-| DA-02 | 로그인 세션 만료는 마지막 로그인 후 14일로 한다(갱신 없음) | G-11 |
-| DA-03 | 발화 텍스트 최대 500자, 로그인 아이디 4~20자 영문 소문자·숫자, 비밀번호 8~72자로 한다 | G-11, NFR-08 |
+| DA-01 | 로그인 상태는 DB 세션(`auth_session` 테이블) + HttpOnly 쿠키로 관리한다. PRD 10장에 반영됨(PRD v0.4) | NFR-05, G-11 |
+| DA-02 | 로그인 세션 만료는 마지막 로그인 후 14일로 한다(갱신 없음). PRD AC-02-4에 반영 | G-11 |
+| DA-03 | 발화 텍스트 최대 500자, 로그인 아이디 4~20자 영문 소문자·숫자, 비밀번호 8~72자로 한다. PRD AC-01-6, AC-09-1, 10장에 반영 | G-11, NFR-08 |
 | DA-04 | 대화 상대 응답 생성 시 최근 20개 발화만 보내고, Claude 호출 타임아웃은 20초, 재시도 1회로 한다 | RK-03, Q-21, G-06 |
 | DA-05 | 발화 API에서 Claude 호출이 실패해도 방금 저장한 `LEARNER` 발화는 유지되고 도장 인정 발화로 센다 | AC-09-5, G-06 |
 | DA-06 | 테마 유형 타입 이름은 `ThemeType`으로 한다(도메인 3장에 유형 값만 있고 타입 이름은 없음) | 도메인 3장 |
 | DA-07 | 종료 API는 (1) 완료·리포트·도장 트랜잭션 → (2) 교정 생성 → (3) 교정 저장 순서로 처리한다. 교정 생성이 끝날 때까지 응답을 기다린다 | PRD 9.2, AC-10-4, G-13 |
 | DA-08 | enum 상수는 서버가 원본이고 프론트는 복사본을 둔다 | 6.1 |
-| DA-09 | 타인 리소스 접근은 404, 역할 불일치는 403으로 응답한다 | NFR-06, SC-18 |
+| DA-09 | 타인 리소스 접근은 404, 역할 불일치는 403으로 응답한다(DQ-04 결정) | NFR-06, SC-18 |
+| DA-10 | 로그인은 아이디 조회 → 비밀번호 확인 → 회원 상태 확인 순서로 한다. 상태 메시지(AC-02-2)는 비밀번호가 맞을 때만 보여 준다. PRD AC-02-2에 반영 | G-12, AC-02-2, 5.3 |
+| DA-11 | `GET /api/themes`는 `PRESET`만 반환한다 | G-08, PRD 9.3, 5.4 |
 
 ### 7.2 미결 사항
 
 | ID | 질문 | 관련 | 상태 |
 |---|---|---|---|
 | DQ-01 | 배포 플랫폼(HTTPS 자동 제공 PaaS + 관리형 PostgreSQL)과 월 비용 상한은? | 5.9, PQ-05 | 결정 (2026-12-03): Vercel(프론트·백엔드 프로젝트 분리) + Neon PostgreSQL. 2026-12-02의 Cloudflare 결정을 대체. 월 비용 상한은 DQ-10 |
-| DQ-02 | 비밀번호 해시를 NFR-06 예시(bcrypt) 대신 `crypto.scrypt`로 해도 되는가? | NFR-06 | 열림 (권장: scrypt) |
-| DQ-03 | 종료 API 재호출 시 기존 리포트 반환(멱등)으로 확정하는가? 응답에 도장 결과·연속 학습일을 포함하는가(W-02)? | G-12, G-09, W-02 | 열림 (권장: 멱등 + 포함) |
-| DQ-04 | 타인 리소스 접근 응답을 404로 확정하는가? (SC-18은 "거부"만 명시) | SC-18, DA-09 | 열림 |
-| DQ-05 | 종료 API는 교정 생성 시간(Claude)을 포함해 NFR-02(p95 500ms)를 넘는다. NFR-02 제외 대상에 교정 생성을 추가하는가? | G-13, NFR-02 | 열림 (권장: 추가, 로그로 별도 측정) |
+| DQ-02 | 비밀번호 해시를 `crypto.scrypt`로 확정하는가? | NFR-06 | 결정 (2026-12-03): scrypt (PRD NFR-06) |
+| DQ-03 | 종료 API 재호출 시 기존 리포트 반환(멱등)으로 확정하는가? 응답에 도장 결과·연속 학습일을 포함하는가(W-02)? | G-12, G-09, W-02 | 결정 (2026-12-03): 멱등 + 응답에 도장 결과·연속 학습일 포함 (PRD AC-10-6, AC-10-7, AC-11-4) |
+| DQ-04 | 타인 리소스 접근 응답을 404로 확정하는가? (SC-18은 "거부"만 명시) | SC-18, DA-09 | 결정 (2026-12-03): 404 (PRD AC-11-3) |
+| DQ-05 | 종료 API는 교정 생성 시간(Claude)을 포함해 NFR-02(p95 500ms)를 넘는다. NFR-02 제외 대상에 교정 생성을 추가하는가? | G-13, NFR-02 | 결정 (2026-12-03): 발화 API·종료 API 모두 NFR-02에서 제외, 로그로 별도 측정 (PRD NFR-02, KPI-02) |
 | DQ-06 | 로그인 시도 횟수 제한(무차별 대입 방지)이 MVP에 필요한가? 지금은 두지 않는다 | NFR-06 | 열림 |
-| DQ-07 | Node 24의 타입 제거 실행이 배포 플랫폼에서 지원되는가? 안 되면 `tsx`로 대체 | 2.5 | 해소: 운영은 Vercel이 빌드하므로 로컬 개발에만 해당. 로컬에서 안 되면 `tsx` |
+| DQ-07 | Node 24의 타입 제거 실행이 배포 플랫폼에서 지원되는가? 안 되면 `tsx`로 대체 | 2.5 | 결정 (2026-12-03): 운영은 Vercel이 빌드하므로 로컬 개발에만 해당. 로컬에서 안 되면 `tsx` |
 | DQ-08 | FE·BE를 같은 등록 도메인의 하위 도메인으로 배포할 수 있는가? 불가하면 교차 사이트 쿠키가 Safari 등에서 막히므로 Bearer 토큰 인증으로 바꿀지 결정 | 5.9, 5.10, DQ-01 | 결정 (2026-12-03): 자체 도메인의 `app.`/`api.` 하위 도메인. `*.vercel.app`은 운영에 쓰지 않음 |
 | DQ-09 | Vercel 확인(Day 1): 요금제별 함수 최대 실행 시간이 `maxDuration` 60초를 허용하는지, 런타임 로그 보관 기간·내보내기 방법, Neon 무료 플랜 한도(연결 수·저장 용량) | 2.5, 5.7, 5.9, DA-04 | 열림 |
 | DQ-10 | Vercel 요금제: Hobby는 비상업적 용도 전용이므로 실제 고객 서비스는 Pro가 필요하다. 개발·시연 기간에는 Hobby, 고객 공개 전 Pro로 전환하는가? | 5.9, PQ-05, DQ-01 | 열림 (권장: 공개 전 Pro) |
