@@ -1,6 +1,9 @@
 import express from 'express';
 import { query } from './db.ts';
+import { adminRouter } from './features/admin/routes.ts';
 import { authRouter } from './features/auth/routes.ts';
+import { meRouter } from './features/me/routes.ts';
+import { themesRouter } from './features/themes/routes.ts';
 import { cors, csrfGuard } from './http/cors.ts';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
 import { requestLog } from './http/request-log.ts';
@@ -18,6 +21,9 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use(authRouter);
+app.use(adminRouter);
+app.use(themesRouter);
+app.use(meRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
