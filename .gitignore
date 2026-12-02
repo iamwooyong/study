@@ -1,0 +1,27 @@
+# 의존성·빌드 산출물 (원칙 문서 6.1)
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# 환경변수: 비밀 값 포함. 예시 파일만 커밋한다 (원칙 5.1, 5.2)
+.env
+.env.*
+!.env.example
+
+# Vercel CLI 로컬 설정 (vercel link / vercel env pull)
+.vercel/
+
+# 부하 테스트 중 내려받은 런타임 로그 (원칙 5.7)
+*.jsonl
+*.log
+
+# 개인 도구 상태·설정
+.omx/
+.claude/settings.local.json
+
+# OS·에디터
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
