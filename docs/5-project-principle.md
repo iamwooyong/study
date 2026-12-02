@@ -5,7 +5,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.5 |
+| 버전 | v0.6 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
 | 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.5), `docs/2-PRD.md` (DOC-PRD-01 v0.4), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.2), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.2) |
@@ -20,6 +20,7 @@
 | v0.3 | 2026-12-02 | 배포 플랫폼을 Cloudflare로 결정(DQ-01): 프론트 Cloudflare Pages, 백엔드 Cloudflare Workers(Express + `nodejs_compat` + `httpServerHandler`), 외부 PostgreSQL + Hyperdrive, 요청마다 DB 연결, wrangler vars/secrets, 하위 도메인 구성 확정(DQ-08), DQ-07 해소 (2.3, 2.4, 2.5, 5.1, 5.7, 5.8, 5.9, 6장, 7장) |
 | v0.4 | 2026-12-03 | 배포 플랫폼을 **Vercel**로 변경(DQ-01 재결정): 프론트·백엔드를 각각 Vercel 프로젝트로 분리 배포, 백엔드는 Vercel Functions(Node.js, Fluid compute)에서 Express 실행, DB는 Neon(Vercel 마켓플레이스) PostgreSQL, `pg.Pool` 복원, `.env` 복원, Cloudflare 전용 항목(wrangler, Hyperdrive, `cloudflare:*`) 제거. 요금제는 DQ-10 |
 | v0.5 | 2026-12-03 | 기술 스택 정합성 검토 반영: 6.3의 Worker 잔재 문구 제거, CI 언급 정리(4.7과 일치), 배포 순서에 "push 전 마이그레이션" 명시(5.8), 쿠키 속성을 환경변수 기준으로 정리(5.3), API 개수 14개로 정정, 기반 문서 버전 갱신 |
+| v0.6 | 2026-12-03 | Vercel 미리보기(Preview) 배포 주소 CORS 허용: `CORS_ORIGIN_PATTERN`(Preview 백엔드 전용, 운영 금지), Preview용 DB 분리·쿠키 설정, 테스트 추가 (5.1, 5.9, 5.10, DQ-11) |
 
 **작성 원칙**
 
@@ -377,7 +378,8 @@ export const toStudyDate = (instant: Date): string =>
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD` | 관리자 시드 | 시드 스크립트에서만 읽음(FR-14, AC-14-1) |
 | `PORT` | 로컬 `src/server.ts` 포트(기본 3000) | Vercel에서는 쓰지 않는다 |
 | `COOKIE_SECURE` | 쿠키 `Secure` 속성 | 운영 `true`, 로컬 HTTP 개발만 `false` |
-| `CORS_ORIGINS` | CORS 허용 출처 목록(쉼표 구분, 정확히 일치) | **필수.** 예: 운영 `https://app.example.com`, 로컬 `http://localhost:5173`. `*` 금지(5.10) |
+| `CORS_ORIGINS` | CORS 허용 출처 목록(쉼표 구분, 정확히 일치) | **필수**(Preview는 `CORS_ORIGIN_PATTERN`이 있으면 비워도 됨). 예: 운영 `https://app.example.com`, 로컬 `http://localhost:5173`. `*` 금지(5.10) |
+| `CORS_ORIGIN_PATTERN` | 미리보기 프론트 주소를 허용하는 정규식 1개(`^…$` 고정) | **Vercel Preview 환경에만** 넣는다. 예: `^https://study-web-[a-z0-9-]+-<팀슬러그>\.vercel\.app$`. `VERCEL_ENV=production`에서 값이 있으면 서버가 뜨지 않는다(5.10) |
 | `COOKIE_SAME_SITE` | 쿠키 `SameSite` 속성 | 기본 `lax`. FE·BE가 서로 다른 사이트(등록 도메인이 다름)일 때만 `none`(5.10) |
 
 **프론트엔드 (`web/`)**
@@ -471,6 +473,13 @@ export const toStudyDate = (instant: Date): string =>
 - **HTTPS 필수**: 마이크 접근(`getUserMedia`/음성 인식)은 보안 컨텍스트에서만 동작한다(NFR-08). TLS는 Vercel이 처리한다. Express는 `app.set('trust proxy', 1)`로 `X-Forwarded-Proto`를 믿고 `Secure` 쿠키를 인식한다.
 - DB는 Neon PostgreSQL 1개(NFR-01 규모). 함수 인스턴스 수는 Vercel이 요청에 맞춰 조절하므로 관리하지 않는다(대신 풀 크기를 작게, 2.3).
 - 배포 시 짝 맞추기: 프론트의 `VITE_API_BASE_URL` = 백엔드 주소, 백엔드의 `CORS_ORIGINS` = 프론트 주소. 한쪽만 바꾸면 모든 API 호출이 CORS 오류로 실패한다.
+- 환경별 설정 요약
+
+| Vercel 환경 | 프론트 `VITE_API_BASE_URL` | 백엔드 `CORS_ORIGINS` | 백엔드 `CORS_ORIGIN_PATTERN` | 백엔드 `COOKIE_SAME_SITE` | DB |
+|---|---|---|---|---|---|
+| Production | `https://api.<도메인>` | `https://app.<도메인>` | (비움) | `lax` | Neon 운영 |
+| Preview | 백엔드 Preview 주소(브랜치별) | (비워도 됨) | 미리보기 프론트 정규식 | `none` | Neon Preview 브랜치 |
+| 로컬 | 비움(프록시) 또는 `http://localhost:3000` | `http://localhost:5173` | (비움) | `lax` | Docker |
 - 로컬 개발: `docker compose up db` → 백엔드 `node --watch src/server.ts`(`:3000`) + Vite(`:5173`, `/api`를 `:3000`으로 프록시). 분리 배포와 같은 조건으로 확인하려면 `VITE_API_BASE_URL=http://localhost:3000`으로 두고 프록시 없이 띄운다(이때 `CORS_ORIGINS=http://localhost:5173`).
 
 ### 5.10 CORS·교차 출처 쿠키 (분리 배포)
@@ -478,7 +487,7 @@ export const toStudyDate = (instant: Date): string =>
 **백엔드 CORS**
 
 - `cors` 패키지 없이 `server/src/http/cors.ts` 미들웨어 하나(약 20줄)로 처리한다(2.4 의존성 기준).
-- 요청의 `Origin`이 `CORS_ORIGINS`에 **정확히 일치**할 때만 다음 헤더를 준다. 와일드카드·부분 일치·정규식은 쓰지 않는다.
+- 요청의 `Origin`이 `CORS_ORIGINS`에 **정확히 일치**하거나, **Preview 환경에 한해** `CORS_ORIGIN_PATTERN` 정규식에 맞을 때만 다음 헤더를 준다. 와일드카드(`*`)와 부분 일치(`endsWith` 등)는 쓰지 않는다.
   - `Access-Control-Allow-Origin: <요청 Origin 그대로>` (`*` 금지: 쿠키 인증과 함께 쓸 수 없다)
   - `Access-Control-Allow-Credentials: true`
   - `Vary: Origin`
@@ -488,9 +497,12 @@ export const toStudyDate = (instant: Date): string =>
 ```ts
 // server/src/http/cors.ts (요지)
 const allowed = new Set(config.corsOrigins);
+const previewPattern = config.corsOriginPattern ? new RegExp(config.corsOriginPattern) : null; // Preview 환경에서만 값이 있음
+export const isAllowedOrigin = (origin) => allowed.has(origin) || (previewPattern?.test(origin) ?? false);
+
 export function cors(req, res, next) {
   const origin = req.headers.origin;
-  if (origin && allowed.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     res.set({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' });
   }
   if (req.method === 'OPTIONS') { /* Allow-Methods/Headers/Max-Age 설정 */ return res.sendStatus(204); }
@@ -500,7 +512,7 @@ export function cors(req, res, next) {
 
 **CSRF**
 
-- 상태 변경 요청(`POST`, `PATCH`, `DELETE`)은 `Origin` 헤더가 `CORS_ORIGINS`에 있을 때만 처리하고, 없거나 다르면 403. CORS 헤더는 브라우저의 응답 읽기만 막을 뿐 요청 자체는 막지 않으므로 서버에서 따로 거부한다.
+- 상태 변경 요청(`POST`, `PATCH`, `DELETE`)은 `Origin` 헤더가 `isAllowedOrigin()`을 통과할 때만 처리하고, 없거나 다르면 403. CORS 헤더는 브라우저의 응답 읽기만 막을 뿐 요청 자체는 막지 않으므로 서버에서 따로 거부한다.
 - 상태 변경 API는 `Content-Type: application/json`만 허용한다(단순 요청이 아니게 되어 프리플라이트가 강제된다).
 - 별도 CSRF 토큰은 두지 않는다. 위 두 가지 + `SameSite`로 충분하다(동시 5명 MVP).
 
@@ -510,9 +522,21 @@ export function cors(req, res, next) {
 - 같은 사이트 하위 도메인 구성(권장, 5.9): `SameSite=Lax; Secure; HttpOnly`. 쿠키 `Domain` 속성은 지정하지 않는다(API 호스트 전용 쿠키).
 - 다른 사이트 구성(예: `study-web.vercel.app` ↔ `study-server.vercel.app`, 5.9에서 운영 사용 금지): `COOKIE_SAME_SITE=none` + `Secure` 필수. 단, Safari 등 서드파티 쿠키를 막는 브라우저에서는 **로그인이 유지되지 않는다**. 이 구성을 쓸 수밖에 없으면 인증을 `Authorization: Bearer` 토큰 방식으로 바꾸는 것을 검토한다(DQ-08).
 
+**미리보기(Preview) 배포**
+
+Vercel은 브랜치·PR마다 `study-web-<해시>-<팀슬러그>.vercel.app`, `study-web-git-<브랜치>-<팀슬러그>.vercel.app` 같은 주소를 새로 만든다. 주소가 매번 바뀌므로 `CORS_ORIGINS`(정확히 일치)로는 허용할 수 없어 정규식을 쓴다.
+
+- **운영 백엔드는 미리보기 주소를 허용하지 않는다.** `CORS_ORIGIN_PATTERN`은 Vercel 환경변수의 **Preview** 범위에만 넣는다. `config.ts`는 `VERCEL_ENV === 'production'`인데 이 값이 있으면 시작 시 오류를 낸다(실수로 운영에 넣는 것 방지).
+- 정규식은 프로젝트 이름과 **팀 슬러그를 모두** 고정하고 `^…$`로 감싼다. `.`은 `\.`로 쓴다. `vercel.app`은 누구나 배포할 수 있는 공용 도메인이라 느슨한 패턴(`.*\.vercel\.app`)은 남의 사이트를 허용한다.
+- 그래도 다른 팀이 이름을 맞춰 패턴을 통과할 가능성이 완전히 없지는 않다. 그래서 **Preview 백엔드는 운영 DB에 붙이지 않는다**: Neon 연동의 Preview 브랜치 DB(또는 별도 개발 DB)를 쓰고, 실제 회원 데이터를 넣지 않는다.
+- 프론트 Preview의 `VITE_API_BASE_URL`은 Vercel의 브랜치별 Preview 환경변수로 백엔드 Preview 주소(예: `https://study-server-git-<브랜치>-<팀슬러그>.vercel.app`)를 넣는다. 운영 백엔드 주소를 넣지 않는다.
+- 쿠키: 미리보기는 프론트·백엔드가 모두 `*.vercel.app`이라 서로 다른 사이트다. Preview 백엔드에는 `COOKIE_SAME_SITE=none`을 넣는다. Chrome에서는 로그인이 유지되지만 Safari 등 서드파티 쿠키를 막는 브라우저에서는 미리보기 로그인이 안 된다. 지원 범위가 Chrome이므로(NFR-11) 미리보기 확인은 Chrome으로 한다.
+
 **테스트**
 
 - `test/cors.test.ts`: 허용 출처 → CORS 헤더 있음, 미허용 출처 → 헤더 없음, 미허용 출처의 `POST` → 403, `OPTIONS` → 204.
+- 같은 파일에 미리보기 패턴: 패턴에 맞는 주소 → 허용, 팀 슬러그만 다른 주소·`http://`·뒤에 문자가 더 붙은 주소(`…vercel.app.evil.com`) → 거부, 패턴 미설정 시 미리보기 주소 → 거부.
+- `config` 단위 테스트: `VERCEL_ENV=production` + `CORS_ORIGIN_PATTERN` 설정 → 오류.
 
 ---
 
@@ -670,3 +694,4 @@ server/
 | DQ-08 | FE·BE를 같은 등록 도메인의 하위 도메인으로 배포할 수 있는가? 불가하면 교차 사이트 쿠키가 Safari 등에서 막히므로 Bearer 토큰 인증으로 바꿀지 결정 | 5.9, 5.10, DQ-01 | 결정 (2026-12-03): 자체 도메인의 `app.`/`api.` 하위 도메인. `*.vercel.app`은 운영에 쓰지 않음 |
 | DQ-09 | Vercel 확인(Day 1): 요금제별 함수 최대 실행 시간이 `maxDuration` 60초를 허용하는지, 런타임 로그 보관 기간·내보내기 방법, Neon 무료 플랜 한도(연결 수·저장 용량) | 2.5, 5.7, 5.9, DA-04 | 열림 |
 | DQ-10 | Vercel 요금제: Hobby는 비상업적 용도 전용이므로 실제 고객 서비스는 Pro가 필요하다. 개발·시연 기간에는 Hobby, 고객 공개 전 Pro로 전환하는가? | 5.9, PQ-05, DQ-01 | 열림 (권장: 공개 전 Pro) |
+| DQ-11 | Vercel 팀 슬러그와 실제 미리보기 주소 형식(브랜치 이름이 길 때 잘림 등)을 첫 Preview 배포에서 확인하고 `CORS_ORIGIN_PATTERN`을 확정한다 | 5.10 | 열림 (Day 1 확인) |
