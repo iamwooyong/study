@@ -1,6 +1,20 @@
 import express from 'express';
-import './config.ts'; // 모듈 로드 시 환경변수 검증
+import { query } from './db.ts';
+import { cors, csrfGuard } from './http/cors.ts';
+import { errorHandler, notFoundHandler } from './http/errors.ts';
+import { requestLog } from './http/request-log.ts';
 
 export const app = express();
 app.set('trust proxy', 1);
+app.use(requestLog);
+app.use(cors);
+app.use(csrfGuard);
 app.use(express.json({ limit: '16kb' }));
+
+app.get('/api/health', async (_req, res) => {
+  await query('SELECT 1');
+  res.json({ status: 'ok' });
+});
+
+app.use(notFoundHandler);
+app.use(errorHandler);
