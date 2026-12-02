@@ -2,6 +2,7 @@
 -- 기반: docs/7-erd.md (DOC-ERD-01 v0.1), docs/2-PRD.md 10장, docs/5-project-principle.md 3.5
 -- 규칙: enum은 text + CHECK, 시각은 timestamptz(UTC), 날짜는 date(KST), 제약 이름 명시(23505 매핑용)
 -- 서버 검사로만 보장하는 규칙(BR-13, BR-15, BR-08의 "반드시 1개", BR-10 도장 판정)은 7-erd.md 3.2 참조
+-- 실행 기준 파일은 server/migrations/001_init.sql (DB-02). 스키마를 바꿀 때는 새 마이그레이션을 추가하고 이 문서를 함께 갱신한다.
 
 BEGIN;
 
