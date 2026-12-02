@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "스터디 앱 API",
-    "version": "0.1.0",
-    "description": "영어·일본어 음성 대화 학습 앱의 백엔드 REST API.\n\n기반 문서: PRD DOC-PRD-01 v0.8 (7장, 9.3, 10장), 원칙 DOC-PRINCIPLE-01 v0.9 (3장, 5.3~5.6, 5.10), ERD DOC-ERD-01 v0.1, 사용자 시나리오 v0.4 (SC-18), WBS(8-plan.md) BE Task.\n\n인증: 로그인 시 발급하는 HttpOnly 쿠키 sid(DB 세션, 14일). 프론트는 credentials: 'include'로 호출한다. 권한: 로그인 없음 401, 역할 불일치 403, 타인 리소스 404(DQ-04). 시각은 ISO 8601 UTC, 기준 날짜는 KST 'YYYY-MM-DD'.\n\n(가정) 표시는 문서에 형태가 없어 이 명세에서 정한 것이다. 주요 가정:\n- 응답 본문은 봉투 없이 리소스 객체를 그대로 주고, 목록은 {\"members\": [...]}, {\"themes\": [...]}처럼 이름 있는 배열로 감싼다.\n- id(bigint)는 10진 문자열로 직렬화한다(pg 기본 동작, 변환 코드 없음).\n- 오류 code 값은 원칙 3.4의 3개(SESSION_ALREADY_IN_PROGRESS, SESSION_NOT_IN_PROGRESS, LOGIN_ID_TAKEN) 외에는 가정이다(ErrorCode 참고).\n- 모든 POST/PATCH는 Origin이 허용 출처가 아니면 403 ORIGIN_NOT_ALLOWED, Content-Type이 application/json이 아니면 400(원칙 5.10). 본문 최대 16kb(원칙 5.5).\n- 버전 관리: 경로에 버전을 넣지 않는다(PRD 9.3 경로 유지). 필드·오류 코드 추가만 하위 호환 변경으로 허용한다.\n- Rate limiting 없음(DQ-06 열림). 캐시: 모든 응답은 개인화되어 있어 캐시하지 않는다."
+    "version": "0.2.0",
+    "description": "영어·일본어 음성 대화 학습 앱의 백엔드 REST API.\n\n기반 문서: 도메인 DOC-DOMAIN-01 v0.6, PRD DOC-PRD-01 v0.8 (7장, 9.3, 10장), 사용자 시나리오 DOC-SCENARIO-01 v0.5 (SC-18), 와이어프레임 DOC-WIREFRAME-01 v0.4, 원칙 DOC-PRINCIPLE-01 v0.10 (3장, 5.3~5.6, 5.10), ERD DOC-ERD-01 v0.1, schema.sql, WBS DOC-PLAN-01 v0.2 BE·FE Task.\n\n인증: 로그인 시 발급하는 HttpOnly 쿠키 sid(DB 세션, 14일). 프론트는 credentials: 'include'로 호출한다. 권한: 로그인 없음 401, 역할 불일치 403, 타인 리소스 404(DQ-04). 시각은 ISO 8601 UTC, 기준 날짜는 KST 'YYYY-MM-DD'.\n\n(가정) 표시는 문서에 형태가 없어 이 명세에서 정한 것이다. 주요 가정:\n- 응답 본문은 봉투 없이 리소스 객체를 그대로 주고, 목록은 {\"members\": [...]}, {\"themes\": [...]}처럼 이름 있는 배열로 감싼다.\n- id(bigint)는 10진 문자열로 직렬화한다(pg 기본 동작, 변환 코드 없음).\n- 오류 code 값과 HTTP 상태는 원칙 3.4 오류 코드 목록·5.6과 같다(ErrorCode 참고). 코드 이름은 이 명세에서 정했다(가정).\n- 모든 POST/PATCH는 Origin이 허용 출처가 아니면 403 ORIGIN_NOT_ALLOWED, Content-Type이 application/json이 아니면 400(원칙 5.10). 본문 최대 16kb(원칙 5.5).\n- 버전 관리: 경로에 버전을 넣지 않는다(PRD 9.3 경로 유지). 필드·오류 코드 추가만 하위 호환 변경으로 허용한다.\n- Rate limiting 없음(DQ-06 열림). 캐시: 모든 응답은 개인화되어 있어 캐시하지 않는다."
   },
   "servers": [
     {
@@ -246,6 +246,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -262,7 +265,7 @@
       "get": {
         "operationId": "getMe",
         "tags": [
-          "me"
+          "auth"
         ],
         "summary": "로그인 회원 조회",
         "description": "앱 시작 시 로그인 상태 확인용. 역할에 따라 첫 화면을 고른다(SA-01). 관련: FR-02, AC-02-4, SA-01, PRD 9.3",
@@ -437,6 +440,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -491,6 +497,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -668,7 +677,7 @@
           "sessions"
         ],
         "summary": "발화 전송 → 대화 상대 응답 (LEARNER)",
-        "description": "1) 본인·IN_PROGRESS 조건으로 LEARNER 발화 INSERT·커밋 → 2) Claude로 대화 상대 응답 생성(트랜잭션 밖, 타임아웃 20초·재시도 1회) → 3) PARTNER 발화 INSERT. 2단계 실패 시 오류로 응답하지만 1단계의 LEARNER 발화는 유지되고 도장 인정 발화로 센다(DA-05). 클라이언트는 같은 텍스트를 재전송하지 말고 다시 말하게 한다(재전송하면 LEARNER 발화가 중복 저장된다). Claude 실패의 HTTP 상태 502와 코드 PARTNER_REPLY_FAILED는 (가정). NFR-02 p95 측정 대상에서 제외(DQ-05). 관련: FR-09, AC-09-1~AC-09-5, BR-13, NF-02, DA-03, DA-04, DA-05, DQ-04, SC-08, SC-15, SC-18 #5, SC-18 #6",
+        "description": "1) 본인·IN_PROGRESS 조건으로 LEARNER 발화 INSERT·커밋 → 2) Claude로 대화 상대 응답 생성(트랜잭션 밖, 타임아웃 20초·재시도 1회) → 3) PARTNER 발화 INSERT. 2단계 실패 시 오류로 응답하지만 1단계의 LEARNER 발화는 유지되고 도장 인정 발화로 센다(DA-05). 클라이언트는 같은 텍스트를 재전송하지 말고 다시 말하게 한다(재전송하면 LEARNER 발화가 중복 저장된다). Claude 실패는 502 PARTNER_REPLY_FAILED(원칙 5.6, 3.4). NFR-02 p95 측정 대상에서 제외(DQ-05). 관련: FR-09, AC-09-1~AC-09-5, BR-13, NF-02, DA-03, DA-04, DA-05, DQ-04, SC-08, SC-15, SC-18 #5, SC-18 #6",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdPath"
@@ -727,7 +736,7 @@
             }
           },
           "502": {
-            "description": "대화 상대 응답 생성 실패(Claude 오류·타임아웃). 방금 LEARNER 발화는 저장된 상태로 남는다(AC-09-5, DA-05). (가정)",
+            "description": "대화 상대 응답 생성 실패(Claude 오류·타임아웃). 방금 LEARNER 발화는 저장된 상태로 남는다(AC-09-5, DA-05). 화면의 발화 수(n / 5)는 1 올리거나 GET /api/sessions/current로 다시 읽는다. 원칙 5.6",
             "content": {
               "application/json": {
                 "schema": {
@@ -803,6 +812,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -825,7 +837,7 @@
           "sessions"
         ],
         "summary": "학습 리포트 조회",
-        "description": "본인 세션의 리포트(교정 목록)와 세션 정보. 타인 세션·없는 세션·리포트가 아직 없는(IN_PROGRESS) 세션은 404. IN_PROGRESS를 404로 처리하는 것과 LEARNER 전용(ADMIN 403)은 (가정). 관련: FR-11, AC-11-1~AC-11-3, BR-08, BR-15, DQ-04, SC-13, SC-18 #4",
+        "description": "본인 세션의 리포트(교정 목록)와 세션 정보. 타인 세션·없는 세션·리포트가 아직 없는(IN_PROGRESS) 세션은 404. IN_PROGRESS를 404로 처리하는 것과 LEARNER 전용(ADMIN 403)은 (가정). 관련: FR-11, AC-11-1~AC-11-3, BR-08, BR-15, DQ-04, SC-09, SC-10, SC-16, SC-18 #4",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdPath"
@@ -996,13 +1008,13 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 12,
-        "pattern": "\\S",
-        "description": "앞뒤 공백 제거 후 1~12자 (BR-16, AC-01-2, AC-05-2). 길이 제약은 서버가 trim한 값에 적용하며 저장값은 trim된 값이다(AC-05-3). 중복 허용(PA-10)",
+        "pattern": "^\\S(?:.*\\S)?$",
+        "description": "저장된 닉네임: 앞뒤 공백이 제거된 1~12자 (BR-16, AC-05-3). 중복 허용(PA-10)",
         "example": "하윤"
       },
       "ErrorCode": {
         "type": "string",
-        "description": "오류 코드 (UPPER_SNAKE, 원칙 3.4). 원칙 문서에 있는 값은 SESSION_ALREADY_IN_PROGRESS, SESSION_NOT_IN_PROGRESS, LOGIN_ID_TAKEN 3개이고 나머지는 (가정)이다. 클라이언트는 목록에 없는 코드도 처리할 수 있어야 한다(코드 추가는 하위 호환 변경).",
+        "description": "오류 코드 (UPPER_SNAKE, 원칙 3.4). 값 목록은 원칙 3.4 오류 코드 목록과 같다. 클라이언트는 목록에 없는 코드도 처리할 수 있어야 한다(코드 추가는 하위 호환 변경).",
         "enum": [
           "VALIDATION_ERROR",
           "LOGIN_ID_TAKEN",
@@ -1142,7 +1154,7 @@
             "$ref": "#/components/schemas/Password"
           },
           "nickname": {
-            "$ref": "#/components/schemas/Nickname"
+            "$ref": "#/components/schemas/NicknameInput"
           },
           "isConsentAgreed": {
             "type": "boolean",
@@ -1178,7 +1190,7 @@
         "description": "nickname만 읽는다. 대상 회원 ID는 받지 않으며 본문에 다른 필드가 있어도 무시한다(BR-04, SC-18 #3)",
         "properties": {
           "nickname": {
-            "$ref": "#/components/schemas/Nickname"
+            "$ref": "#/components/schemas/NicknameInput"
           }
         }
       },
@@ -1262,10 +1274,8 @@
           },
           "customThemeName": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 20,
-            "pattern": "\\S",
-            "description": "직접 입력 테마. 앞뒤 공백 제거 후 1~20자, CUSTOM 테마로 저장(BR-17, AC-07-2, AC-07-3). 길이 제약은 trim한 값에 적용"
+            "pattern": "^\\s*\\S(?:.{0,18}\\S)?\\s*$",
+            "description": "직접 입력 테마. 앞뒤 공백 제거 후 1~20자(pattern으로 표현), CUSTOM 테마로 trim한 이름을 저장(BR-17, AC-07-2, AC-07-3)"
           }
         },
         "oneOf": [
@@ -1324,7 +1334,7 @@
               }
             ],
             "nullable": true,
-            "description": "IN_PROGRESS이면 null"
+            "description": "IN_PROGRESS이면 null. 리포트 화면의 날짜(와이어프레임 5.1)는 이 값을 KST(Asia/Seoul)로 표시한다"
           }
         }
       },
@@ -1552,6 +1562,12 @@
             ]
           }
         }
+      },
+      "NicknameInput": {
+        "type": "string",
+        "pattern": "^\\s*\\S(?:.{0,10}\\S)?\\s*$",
+        "description": "닉네임 입력. 앞뒤 공백 제거 후 1~12자(BR-16, AC-01-2, AC-05-2)를 pattern으로 표현했다. 서버는 trim한 값을 저장한다(AC-05-3). 중복 허용(PA-10)",
+        "example": " 하윤 "
       }
     },
     "responses": {

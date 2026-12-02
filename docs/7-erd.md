@@ -8,7 +8,7 @@
 | 버전 | v0.1 |
 | 상태 | Draft |
 | 작성일 | 2026-12-03 |
-| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.8, 10장·7장·NFR-04), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6, 3~6장), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.9, 3.5~3.6·4.4) |
+| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.8, 10장·7장·NFR-04), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6, 3~6장), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.10, 3.5~3.6·4.4) |
 
 **작성 원칙**
 

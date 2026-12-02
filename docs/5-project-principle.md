@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.9 |
+| 버전 | v0.10 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.4), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.5), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -24,6 +24,7 @@
 | v0.7 | 2026-12-03 | React 버전을 18로 명시(2.5, PRD v0.6 9.4와 일치), 기반 문서 PRD 버전 갱신 |
 | v0.8 | 2026-12-03 | 문서 간 정합성 검토 반영: DQ-03 권장안 표기, DA-10(로그인 순서)·DA-11(테마 목록) 기록, DA-01·DQ-02·DQ-07 문구 정리, API 16개·도메인 테이블 7개, 마이그레이션 예시, 테스트 파일명·트리(`rules.test.ts`, `cors.test.ts`), 도메인 장 참조 명확화, ID 체계 목록, 기반 문서 버전 갱신 |
 | v0.9 | 2026-12-03 | 미결 결정: DQ-02(scrypt), DQ-03(종료 API 멱등 + 도장 결과 응답), DQ-04(404), DQ-05(Claude 호출 API를 NFR-02에서 제외). DA-02·DA-03·DA-10의 PRD 반영 표시, 기반 문서 버전 갱신 |
+| v0.10 | 2026-12-03 | API 명세(`docs/swagger.json`)와 정합성 맞춤: 3.4에 오류 코드 목록 추가, 5.6 상태 목록에 502(Claude 응답 실패) 추가, 5.10·6.2의 오류 본문 표기를 3.7 형식과 일치, 기반 문서 버전 갱신 |
 
 **작성 원칙**
 
@@ -231,6 +232,25 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | 불리언 | `is`/`has` 접두 | `isQualifyingSession`, `hasStampToday` |
 | 에러 코드 | UPPER_SNAKE, 상황을 명사로 | `SESSION_ALREADY_IN_PROGRESS`, `SESSION_NOT_IN_PROGRESS`, `LOGIN_ID_TAKEN` |
 
+**오류 코드 목록** (`AppError(code)`와 오류 응답 `error.code` 값. 상세는 `docs/swagger.json`)
+
+| 코드 | HTTP | 상황 |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | 입력 형식·규칙 위반(5.5), JSON이 아닌 상태 변경 요청 |
+| `INVALID_CREDENTIALS` | 401 | 로그인: 아이디 없음 또는 비밀번호 불일치(5.3) |
+| `UNAUTHENTICATED` | 401 | 로그인 필요(쿠키 없음·만료·`APPROVED` 아님, 5.3, 5.4) |
+| `MEMBER_PENDING` | 403 | 로그인: 비밀번호는 맞지만 `PENDING`(AC-02-2) |
+| `MEMBER_REJECTED` | 403 | 로그인: 비밀번호는 맞지만 `REJECTED`(AC-02-2) |
+| `FORBIDDEN` | 403 | 역할 불일치(5.4) |
+| `ORIGIN_NOT_ALLOWED` | 403 | 상태 변경 요청의 `Origin`이 허용 출처가 아님(5.10) |
+| `NOT_FOUND` | 404 | 없거나 본인 소유가 아닌 리소스(5.4, DQ-04) |
+| `LOGIN_ID_TAKEN` | 409 | 가입: 이미 쓰는 로그인 아이디(AC-01-4) |
+| `MEMBER_NOT_PENDING` | 409 | 승인/거절 대상이 `PENDING`이 아님(AC-04-2) |
+| `SESSION_ALREADY_IN_PROGRESS` | 409 | 이미 `IN_PROGRESS` 세션이 있음(BR-14) |
+| `SESSION_NOT_IN_PROGRESS` | 409 | `COMPLETED` 세션에 발화 추가(BR-13) |
+| `PARTNER_REPLY_FAILED` | 502 | 발화 API에서 Claude 응답 생성 실패(AC-09-5, DA-05) |
+| `INTERNAL_ERROR` | 500 | 예상하지 못한 오류(5.6) |
+
 매직 넘버(5개, 12자, 20자)는 `domain/`의 이름 있는 상수로 둔다. 값이 임시이기 때문이다(A-11, A-13).
 
 ### 3.5 DB 테이블·컬럼
@@ -437,7 +457,7 @@ export const toStudyDate = (instant: Date): string =>
 
 ### 5.6 오류 처리
 
-- 서비스는 `AppError(code)`를 던진다. 공통 에러 미들웨어가 코드 → HTTP 상태(400/401/403/404/409)로 바꾸고 3.7 형식으로 응답한다.
+- 서비스는 `AppError(code)`를 던진다. 공통 에러 미들웨어가 코드 → HTTP 상태(400/401/403/404/409/502)로 바꾸고 3.7 형식으로 응답한다. 502는 외부 API(Claude) 호출 실패에만 쓴다(`PARTNER_REPLY_FAILED`, AC-09-5). 교정 생성 실패는 오류로 응답하지 않는다(AC-10-4).
 - `pg`의 `23505`(유니크 위반)는 제약 이름으로 에러 코드에 매핑한다(4.4).
 - 예상하지 못한 오류는 500 + 고정 메시지로 응답하고, 스택은 로그에만 남긴다.
 
@@ -495,7 +515,7 @@ export const toStudyDate = (instant: Date): string =>
   - `Access-Control-Allow-Credentials: true`
   - `Vary: Origin`
 - 프리플라이트(`OPTIONS`)에는 `Access-Control-Allow-Methods: GET, POST, PATCH`, `Access-Control-Allow-Headers: Content-Type`, `Access-Control-Max-Age: 600`을 주고 204로 끝낸다.
-- 라우터보다 먼저 등록한다. 에러 응답에도 CORS 헤더가 붙어야 프론트가 오류 본문(`{ code, message }`)을 읽을 수 있다.
+- 라우터보다 먼저 등록한다. 에러 응답에도 CORS 헤더가 붙어야 프론트가 오류 본문(`{ "error": { "code", "message" } }`, 3.7)을 읽을 수 있다.
 
 ```ts
 // server/src/http/cors.ts (요지)
@@ -597,7 +617,7 @@ web/
 |---|---|---|
 | `pages/` | 화면 단위. 데이터 로드(`useEffect` + `api.ts`)와 화면 상태(`useState`)를 직접 가진다 | 페이지끼리 import하지 않는다 |
 | `components/` | 재사용 UI | 한 페이지에서만 쓰는 조각은 그 페이지 파일 안에 둔다. 두 번째 사용처가 생기면 옮긴다 |
-| `api.ts` | 서버 호출의 유일한 통로. URL은 `${API_BASE_URL}/api/...`, `credentials: 'include'`, 오류 응답을 `{ code, message }`로 변환, 401이면 로그인 화면으로 | 컴포넌트에서 `fetch` 직접 호출 금지 |
+| `api.ts` | 서버 호출의 유일한 통로. URL은 `${API_BASE_URL}/api/...`, `credentials: 'include'`, 오류 응답 본문 `{ "error": { "code", "message" } }`(3.7)에서 `{ code, message }`를 꺼내 넘김, 401이면 로그인 화면으로 | 컴포넌트에서 `fetch` 직접 호출 금지 |
 | `speech.ts` | 브라우저 음성 API의 유일한 통로 | 컴포넌트에서 `window.SpeechRecognition` 직접 접근 금지 |
 | `auth.tsx` | 앱 시작 시 `GET /api/me`로 로그인 회원을 불러와 컨텍스트로 제공 | 전역 상태는 이것 하나 |
 

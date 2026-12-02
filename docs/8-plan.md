@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PLAN-01 |
-| 버전 | v0.1 |
+| 버전 | v0.2 |
 | 상태 | Draft |
 | 작성일 | 2026-12-03 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.4), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.9), `docs/6-arch-diagram.md` (DOC-ARCH-01 v0.1), `docs/7-erd.md` (DOC-ERD-01 v0.1), `docs/schema.sql` (ERD v0.1 기반, 실행 검증 전) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.5), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.10), `docs/6-arch-diagram.md` (DOC-ARCH-01 v0.1), `docs/7-erd.md` (DOC-ERD-01 v0.1), `docs/schema.sql` (ERD v0.1 기반, 실행 검증 전) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -16,6 +16,7 @@
 | 버전 | 날짜 | 변경 내용 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 초안 |
+| v0.2 | 2026-12-03 | API 명세(`docs/swagger.json`)와 정합성 맞춤: BE-02 오류 상태 목록에 502 추가(원칙 5.6), FE-02 오류 본문 표기를 원칙 3.7 형식으로 명확화, 기반 문서 버전 갱신 |
 
 **작성 원칙**
 
@@ -370,7 +371,7 @@ flowchart LR
   - CORS 허용: `CORS_ORIGINS`와 정확히 일치하거나, Preview 환경에서만 `CORS_ORIGIN_PATTERN`에 맞을 때만 허용 헤더를 준다. `OPTIONS`에는 204로 답한다.
   - CSRF: 상태 변경 요청(`POST`, `PATCH`)은 `Origin`이 허용 출처가 아니면 403이다. 본문은 `Content-Type: application/json`만 받는다.
 - `src/http/errors.ts`
-  - `AppError(code)`를 두고, 공통 에러 미들웨어에서 에러 코드를 HTTP 상태(400/401/403/404/409)로 바꾼다.
+  - `AppError(code)`를 두고, 공통 에러 미들웨어에서 에러 코드를 HTTP 상태(400/401/403/404/409/502)로 바꾼다. 코드 목록은 원칙 3.4.
   - `23505`(유니크 위반)는 제약 이름을 보고 에러 코드로 바꾼다.
   - 예상하지 못한 오류는 500과 고정 메시지로 답한다. 오류 응답 형식은 `{ "error": { "code", "message" } }`이다.
 - `src/http/request-log.ts`: 응답이 끝나면 `http_request` 로그(`method`, 라우트 패턴 `path`, `status`, `durationMs`)를 남긴다.
@@ -695,7 +696,7 @@ flowchart LR
 
 **수행 작업**
 - `src/api.ts`
-  - fetch 래퍼 하나를 둔다: `${API_BASE_URL}/api/...`로 호출하고, `credentials: 'include'`를 붙이며, 오류 응답을 `{ code, message }`로 바꾸고, 401이면 로그인 화면으로 보낸다.
+  - fetch 래퍼 하나를 둔다: `${API_BASE_URL}/api/...`로 호출하고, `credentials: 'include'`를 붙이며, 오류 응답 본문 `{ "error": { "code", "message" } }`(원칙 3.7)에서 `{ code, message }`를 꺼내 넘기고, 401이면 로그인 화면으로 보낸다.
   - 엔드포인트별 함수를 둔다.
 - `src/auth.tsx`: 앱이 시작될 때 `GET /api/me`로 로그인 회원을 읽어 컨텍스트로 제공한다. 전역 상태는 이것 하나다.
 - `src/App.tsx`: 화면 8개의 라우트를 두고, 로그인 가드와 역할 가드를 건다. `ADMIN`은 승인 대기 목록으로, `LEARNER`는 홈으로 보낸다 (SA-01).

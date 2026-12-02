@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-SCENARIO-01 |
-| 버전 | v0.4 |
+| 버전 | v0.5 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.9) |
+| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.10) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -19,6 +19,7 @@
 | v0.2 | 2026-12-03 | SC-09 2단계의 종료 처리 순서를 원칙 문서 DA-07과 맞춤(Claude 호출은 트랜잭션 밖) |
 | v0.3 | 2026-12-03 | 문서 간 정합성 검토 반영: SC-15에 원칙 DA-05 반영, "6.1" 참조를 "도메인 6.1"로 명확화, ID 체계 목록 보완, 기반 문서에 원칙 문서 추가·버전 갱신 |
 | v0.4 | 2026-12-03 | PRD v0.8 결정 반영: SC-14 진행 중 세션 안내를 설정 화면 진입 시로 변경, SC-04에 상태 메시지 순서 케이스 추가, SC-09 종료 API 멱등 명시, G-03·G-09·G-11·G-12·G-13 결정 표시 |
+| v0.5 | 2026-12-03 | SC-18 #3 기대 결과를 원칙 5.4(대상 ID를 받지 않고 무시)와 일치, 기반 문서 버전 갱신 |
 
 **작성 원칙**
 
@@ -403,7 +404,7 @@
 |---|---|---|---|---|
 | 1 | `kid01` (`LEARNER`) | `GET /api/admin/members?status=PENDING` | 거부 | AC-03-2 |
 | 2 | `kid01` | `POST /api/admin/members/:id/approve` (다른 `PENDING` 회원) | 거부, 대상 상태 변화 없음 | AC-04-3, BR-03 |
-| 3 | `kid01` | `mj2012`의 닉네임 수정 요청 (대상 회원 ID를 바꿔 보냄) | 거부 또는 무시, `mj2012` 닉네임 변화 없음 | AC-05-1, BR-04 |
+| 3 | `kid01` | `mj2012`의 닉네임 수정 요청 (대상 회원 ID를 바꿔 보냄) | 무시: 대상 회원 ID를 읽지 않으므로 로그인 회원(`kid01`) 본인 닉네임만 바뀌고, `mj2012` 닉네임 변화 없음 (원칙 5.4) | AC-05-1, BR-04 |
 | 4 | `kid01` | `GET /api/sessions/S1/report` (`mj2012`의 리포트) | 거부 | AC-11-3 |
 | 5 | `kid01` | `POST /api/sessions/S1/utterances` (타인 세션) | 거부 | NFR-06 |
 | 6 | `mj2012` | `POST /api/sessions/S1/utterances` (본인의 `COMPLETED` 세션) | 거부, 발화 변화 없음 | AC-09-3, BR-13 |
