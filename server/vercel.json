@@ -1,0 +1,4 @@
+{
+  "functions": { "src/index.ts": { "maxDuration": 60 } },
+  "regions": ["sin1"]
+}

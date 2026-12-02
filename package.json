@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run typecheck --workspaces --if-present && biome check && npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9"
+  }
+}

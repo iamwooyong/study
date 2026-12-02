@@ -1,0 +1,29 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "migrate:test": "DATABASE_URL_UNPOOLED=postgres://postgres@localhost:5432/study_test node scripts/migrate.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "express": "^5.1.0",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24",
+    "@types/pg": "^8.15.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
