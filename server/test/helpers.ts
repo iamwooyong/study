@@ -11,6 +11,8 @@ import {
 } from 'vitest';
 import { app } from '../src/app.ts';
 import { pool } from '../src/db.ts';
+import type { MemberRole, MemberStatus } from '../src/domain/enums.ts';
+import { hashPassword } from '../src/features/auth/service.ts';
 
 // ---- W1 (BE-02) ----
 
@@ -99,5 +101,75 @@ export function captureLogs(): {
       spy.mock.calls.map(
         (c) => JSON.parse(String(c[0])) as Record<string, unknown>,
       ),
+  };
+}
+
+// ---- W2 (BE-04) ----
+
+export const DEFAULT_PASSWORD = 'password123';
+
+let memberSeq = 0;
+let defaultHash: Promise<string> | undefined;
+
+/** SQL로 회원을 직접 만든다. 기본값 LEARNER/APPROVED. */
+export async function createMember(
+  opts: {
+    loginId?: string;
+    password?: string;
+    nickname?: string;
+    role?: MemberRole;
+    status?: MemberStatus;
+    signedUpAt?: Date;
+  } = {},
+): Promise<{ id: string; loginId: string; password: string }> {
+  const password = opts.password ?? DEFAULT_PASSWORD;
+  // scrypt는 느리므로 기본 비밀번호 해시는 한 번만 만든다
+  if (password === DEFAULT_PASSWORD && defaultHash === undefined) {
+    defaultHash = hashPassword(DEFAULT_PASSWORD);
+  }
+  const hash =
+    password === DEFAULT_PASSWORD
+      ? await (defaultHash as Promise<string>)
+      : await hashPassword(password);
+  const loginId = opts.loginId ?? `user${++memberSeq}`;
+  const at = opts.signedUpAt ?? new Date();
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO member (login_id, password_hash, nickname, role, status, consent_agreed_at, signed_up_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id`,
+    [
+      loginId,
+      hash,
+      opts.nickname ?? '학습자',
+      opts.role ?? 'LEARNER',
+      opts.status ?? 'APPROVED',
+      at,
+    ],
+  );
+  return { id: (rows[0] as { id: string }).id, loginId, password };
+}
+
+/** 로그인해 'sid=<token>' 쿠키 문자열을 돌려준다. 200이 아니면 throw. */
+export async function login(
+  loginId: string,
+  password: string = DEFAULT_PASSWORD,
+): Promise<string> {
+  const res = await api('POST', '/api/auth/login', {
+    body: { loginId, password },
+  });
+  const setCookie = res.headers.get('set-cookie');
+  if (res.status !== 200 || setCookie === null) {
+    throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return setCookie.split(';')[0] as string;
+}
+
+export async function createLoggedIn(
+  opts: Omit<NonNullable<Parameters<typeof createMember>[0]>, 'status'> = {},
+): Promise<{ id: string; loginId: string; cookie: string }> {
+  const m = await createMember({ ...opts, status: 'APPROVED' });
+  return {
+    id: m.id,
+    loginId: m.loginId,
+    cookie: await login(m.loginId, m.password),
   };
 }
