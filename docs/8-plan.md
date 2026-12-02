@@ -306,14 +306,14 @@ flowchart LR
 - 개발 DB와 `study_test`에 적용한다.
 
 **완료 조건**
-- [ ] 두 DB 모두 테이블 8개(`member`, `theme`, `learning_session`, `utterance`, `learning_report`, `correction`, `stamp`, `auth_session`)와 `schema_migrations`가 생긴다.
-- [ ] 제약 이름이 원칙 3.5와 같다: `learning_session_one_in_progress_per_member`, `stamp_member_study_date_key`, `learning_report_session_id_key`, `member_login_id_key`.
-- [ ] psql 수동 확인 결과 아래 4건이 모두 거부된다.
+- [x] 두 DB 모두 테이블 8개(`member`, `theme`, `learning_session`, `utterance`, `learning_report`, `correction`, `stamp`, `auth_session`)와 `schema_migrations`가 생긴다.
+- [x] 제약 이름이 원칙 3.5와 같다: `learning_session_one_in_progress_per_member`, `stamp_member_study_date_key`, `learning_report_session_id_key`, `member_login_id_key`.
+- [x] psql 수동 확인 결과 아래 4건이 모두 거부된다.
   - 같은 회원으로 `IN_PROGRESS` 2행 INSERT → `23505` (BR-14)
   - `login_id = 'AB'` → CHECK 위반 (AC-01-6)
   - 닉네임 13자 → CHECK 위반 (BR-16)
   - `difficulty_level = 'UNIVERSITY'` → CHECK 위반 (BR-18)
-  - 자동 테스트는 BE-07에서 작성한다.
+  - 자동 테스트는 BE-07에서 작성한다. (2026-12-03: `server/migrations/001_init.test.ts`에 거부 케이스 자동 테스트 선반영)
 
 #### DB-03 시드 스크립트 (관리자·PRESET 테마)
 
