@@ -790,3 +790,88 @@ describe('BE-10 발화 API의 대화 상대 응답 (FR-09, 원칙 2.3)', () => {
     expect(committed).toEqual([{ speaker: 'LEARNER', text: 'hello' }]);
   });
 });
+
+describe('BE-16 partner_reply 응답 지연 로그 (FR-15, NFR-01)', () => {
+  const partnerLines = (logs: ReturnType<typeof captureLogs>) =>
+    logs.lines().filter((l) => l.event === 'partner_reply');
+  const expectTiming = (line: Record<string, unknown> | undefined) => {
+    const { durationMs, claudeMs } = line as {
+      durationMs: number;
+      claudeMs: number;
+    };
+    expect(typeof durationMs).toBe('number');
+    expect(typeof claudeMs).toBe('number');
+    expect(claudeMs).toBeGreaterThanOrEqual(0);
+    expect(durationMs).toBeGreaterThanOrEqual(claudeMs);
+  };
+
+  it('AC-15-1: 발화 1건마다 partner_reply 1줄 (info, ok true, durationMs ≥ claudeMs ≥ 0), 텍스트는 없다', async () => {
+    const logs = captureLogs();
+    const me = await learner();
+    const sid = await createSession(me.id);
+    vi.mocked(generatePartnerReply).mockResolvedValueOnce('partner-secret-1');
+
+    const res = await speak(me.cookie, sid, { text: 'learner-secret-1' });
+    expect(res.status).toBe(201);
+    // 로그인 요청의 http_request도 잡히므로 발화 라우트로 고른다
+    const isSpeak = (l: Record<string, unknown>) =>
+      l.event === 'http_request' && l.path === '/api/sessions/:id/utterances';
+    await vi.waitFor(() => {
+      expect(logs.lines().some(isSpeak)).toBe(true);
+    });
+    const lines = partnerLines(logs);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      level: 'info',
+      reqId: expect.any(String),
+      memberId: me.id,
+      sessionId: sid,
+      ok: true,
+    });
+    expectTiming(lines[0]);
+    // 같은 요청의 http_request와 reqId로 이어진다
+    expect(lines[0]?.reqId).toBe(logs.lines().find(isSpeak)?.reqId);
+
+    const second = await speak(me.cookie, sid, { text: 'learner-secret-2' });
+    expect(second.status).toBe(201);
+    expect(partnerLines(logs)).toHaveLength(2);
+
+    expect(logs.raw()).not.toContain('learner-secret');
+    expect(logs.raw()).not.toContain('partner-secret');
+  });
+
+  it('AC-15-1: Claude 호출이 실패해도 1줄 (warn, ok false)이고 텍스트·오류 메시지가 없다', async () => {
+    const logs = captureLogs();
+    const me = await learner();
+    const sid = await createSession(me.id);
+    vi.mocked(generatePartnerReply).mockRejectedValueOnce(
+      new Error('sk-ant-xxx boom'),
+    );
+
+    const res = await speak(me.cookie, sid, { text: 'learner-secret-3' });
+    expect(res.status).toBe(502);
+    const lines = partnerLines(logs);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      level: 'warn',
+      memberId: me.id,
+      sessionId: sid,
+      ok: false,
+    });
+    expectTiming(lines[0]);
+    expect(logs.raw()).not.toContain('learner-secret');
+    expect(logs.raw()).not.toContain('sk-ant');
+  });
+
+  it('AC-15-1: 발화가 저장되지 않는 요청(409·404·400)은 Claude를 부르지 않으므로 partner_reply가 없다', async () => {
+    const logs = captureLogs();
+    const me = await learner();
+    const done = await createSession(me.id, { status: 'COMPLETED' });
+    const sid = await createSession(me.id);
+    expect((await speak(me.cookie, done, { text: 'hi' })).status).toBe(409);
+    expect((await speak(me.cookie, '999999', { text: 'hi' })).status).toBe(404);
+    expect((await speak(me.cookie, sid, { text: ' ' })).status).toBe(400);
+    expect(partnerLines(logs)).toEqual([]);
+    expect(generatePartnerReply).not.toHaveBeenCalled();
+  });
+});

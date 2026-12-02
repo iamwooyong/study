@@ -506,3 +506,121 @@ describe('BE-12 POST /api/sessions/:id/end (FR-10, FR-12)', () => {
     });
   });
 });
+
+describe('BE-13 GET /api/sessions/:id/report (FR-11, SC-09)', () => {
+  const report = (cookie: string | undefined, sessionId: string) =>
+    api('GET', `/api/sessions/${sessionId}/report`, { cookie });
+
+  it('AC-11-1 / SC-09: 끝난 세션의 리포트는 세션과 교정 쌍(originalText → correctedText)을 id 순으로 준다', async () => {
+    const me = await learner();
+    const { sid, ids } = await sessionWith(me.id, 3);
+    vi.mocked(generateCorrections).mockResolvedValueOnce([
+      {
+        utteranceId: ids[2] ?? '',
+        originalText: 'utterance 3',
+        correctedText: 'fixed 3',
+      },
+      {
+        utteranceId: ids[0] ?? '',
+        originalText: 'utterance 1',
+        correctedText: 'fixed 1',
+      },
+    ]);
+    const ended = await end(me.cookie, sid);
+    expect(ended.status).toBe(200);
+
+    vi.setSystemTime('2026-12-03T05:00:00.000Z');
+    const res = await report(me.cookie, sid);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      learningSession: ended.body.learningSession,
+      report: ended.body.report,
+    });
+    expect(res.body.report.corrections).toEqual([
+      {
+        id: expect.any(String),
+        utteranceId: ids[2],
+        originalText: 'utterance 3',
+        correctedText: 'fixed 3',
+      },
+      {
+        id: expect.any(String),
+        utteranceId: ids[0],
+        originalText: 'utterance 1',
+        correctedText: 'fixed 1',
+      },
+    ]);
+    expect(res.body.learningSession).toMatchObject({
+      id: sid,
+      status: 'COMPLETED',
+      endedAt: NOW,
+    });
+    // 조회는 교정을 다시 만들지 않는다
+    expect(generateCorrections).toHaveBeenCalledTimes(1);
+    expect(await reportCount(sid)).toBe(1);
+  });
+
+  it('AC-11-1: 교정이 없는 리포트는 corrections가 빈 배열이다', async () => {
+    const me = await learner();
+    const { sid } = await sessionWith(me.id, 1);
+    await end(me.cookie, sid);
+    const res = await report(me.cookie, sid);
+    expect(res.status).toBe(200);
+    expect(res.body.report).toEqual({
+      id: expect.any(String),
+      sessionId: sid,
+      createdAt: expect.any(String),
+      corrections: [],
+    });
+  });
+
+  it('AC-11-3 / SC-18 #4: 타인의 리포트는 404이고 내용이 새지 않는다', async () => {
+    const owner = await createLoggedIn({ loginId: 'owner01' });
+    const { sid } = await sessionWith(owner.id, 2);
+    expect((await end(owner.cookie, sid)).status).toBe(200);
+
+    const kid = await createLoggedIn({ loginId: 'kid01' });
+    const res = await report(kid.cookie, sid);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+  });
+
+  it('AC-11-3 / 4장 결정 5: 본인의 IN_PROGRESS 세션 리포트는 404', async () => {
+    const me = await learner();
+    const { sid } = await sessionWith(me.id, 2);
+    const res = await report(me.cookie, sid);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+  });
+
+  it('AC-11-3: COMPLETED여도 리포트 행이 없으면 404', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id, { status: 'COMPLETED' });
+    const res = await report(me.cookie, sid);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+  });
+
+  it.each([
+    ['없는 id', '999999'],
+    ['형식 오류', 'abc'],
+  ])('AC-11-3: %s는 404', async (_label, id) => {
+    const me = await learner();
+    const res = await report(me.cookie, id);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(NOT_FOUND);
+  });
+
+  it('4장 결정 5: ADMIN이면 403, 로그인하지 않으면 401', async () => {
+    const me = await learner();
+    const { sid } = await sessionWith(me.id, 1);
+    await end(me.cookie, sid);
+    const admin = await createLoggedIn({ loginId: 'admin', role: 'ADMIN' });
+    const forbidden = await report(admin.cookie, sid);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body).toEqual(FORBIDDEN);
+    const unauth = await report(undefined, sid);
+    expect(unauth.status).toBe(401);
+    expect(unauth.body).toEqual(UNAUTH);
+  });
+});

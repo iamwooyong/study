@@ -8,6 +8,7 @@ import type {
 } from '../../domain/enums.ts';
 import { UTTERANCE_TEXT_MAX_LENGTH } from '../../domain/rules.ts';
 import { AppError } from '../../http/errors.ts';
+import { log } from '../../log.ts';
 import type { Theme } from '../themes/service.ts';
 
 export type LearningSession = {
@@ -161,23 +162,36 @@ export async function createUtterance(input: {
     'SELECT speaker, text FROM utterance WHERE session_id = $1 ORDER BY spoken_at, id',
     [input.sessionId],
   );
-  let reply: string;
+  // 성공·실패 모두 partner_reply 1줄 (FR-15). 발화 텍스트는 넣지 않는다.
+  const claudeStart = performance.now();
+  let partnerText = '';
+  let error: unknown;
   try {
-    reply = await generatePartnerReply({
+    const reply = await generatePartnerReply({
       targetLanguage: session.targetLanguage,
       difficultyLevel: session.difficultyLevel,
       themeName: session.theme.name,
       recentUtterances: utterances,
     });
+    // DB CHECK(500자) 위반으로 500이 나지 않게 코드 포인트 기준으로 자른다
+    partnerText = [...reply.trim()]
+      .slice(0, UTTERANCE_TEXT_MAX_LENGTH)
+      .join('')
+      .trim();
   } catch (e) {
-    throw new AppError('PARTNER_REPLY_FAILED', { cause: e });
+    error = e;
   }
-  // DB CHECK(500자) 위반으로 500이 나지 않게 코드 포인트 기준으로 자른다
-  const partnerText = [...reply.trim()]
-    .slice(0, UTTERANCE_TEXT_MAX_LENGTH)
-    .join('')
-    .trim();
-  if (partnerText === '') throw new AppError('PARTNER_REPLY_FAILED');
+  const end = performance.now();
+  const ok = partnerText !== '';
+  log(ok ? 'info' : 'warn', 'partner_reply', {
+    reqId: input.reqId,
+    memberId: input.memberId,
+    sessionId: input.sessionId,
+    durationMs: Math.round(end - input.startMs),
+    claudeMs: Math.round(end - claudeStart),
+    ok,
+  });
+  if (!ok) throw new AppError('PARTNER_REPLY_FAILED', { cause: error });
 
   const partner = await query<Utterance>(
     `INSERT INTO utterance (session_id, speaker, text, spoken_at)

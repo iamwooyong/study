@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { normalizeNickname } from '../../domain/rules.ts';
 import { currentMember, requireLogin } from '../../http/auth.ts';
 import { AppError } from '../../http/errors.ts';
-import { updateNickname } from './service.ts';
+import { getStampSummary, updateNickname } from './service.ts';
 
 export const meRouter = Router();
 
@@ -13,4 +13,8 @@ meRouter.patch('/api/me/nickname', requireLogin, async (req, res) => {
     typeof body.nickname === 'string' ? normalizeNickname(body.nickname) : null;
   if (nickname === null) throw new AppError('VALIDATION_ERROR');
   res.json(await updateNickname(currentMember(res).id, nickname));
+});
+
+meRouter.get('/api/me/stamps', requireLogin, async (_req, res) => {
+  res.json(await getStampSummary(currentMember(res).id, new Date()));
 });

@@ -123,6 +123,24 @@ export async function endLearningSession(input: {
   };
 }
 
+// 타인 세션·IN_PROGRESS·없는 id는 모두 404로 같게 응답한다 (AC-11-3, SC-18 #4)
+export async function getLearningReport(input: {
+  memberId: string;
+  sessionId: string;
+}): Promise<{ learningSession: LearningSession; report: LearningReport }> {
+  const found = await query(
+    "SELECT 1 FROM learning_session WHERE id = $1 AND member_id = $2 AND status = 'COMPLETED'",
+    [input.sessionId, input.memberId],
+  );
+  if (found.rows.length === 0) throw new AppError('NOT_FOUND');
+  const [learningSession, report] = await Promise.all([
+    loadLearningSession(input.sessionId),
+    loadReport(input.sessionId),
+  ]);
+  if (!learningSession || !report) throw new AppError('NOT_FOUND');
+  return { learningSession, report };
+}
+
 // 교정 실패는 종료를 막지 않는다 (AC-10-4). 로그에 발화·교정 텍스트는 넣지 않는다.
 async function saveCorrections(c: Completed, reqId: string): Promise<void> {
   const learnerUtterances = c.utterances
