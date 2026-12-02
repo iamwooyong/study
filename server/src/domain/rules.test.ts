@@ -67,21 +67,21 @@ describe('BE-03 직접 입력 테마 normalizeCustomThemeName (BR-17, 도메인 
   });
 });
 
-describe('BE-03 인정 세션 isQualifyingSession (BR-10, BR-06)', () => {
+describe('BE-03 인정 세션 isQualifyingSession (BR-10, A-11)', () => {
   it('BR-10 LEARNER 발화 4개는 인정 아님, 5개는 인정 (도메인 6.1 첫 번째 예시)', () => {
     expect(isQualifyingSession(4)).toBe(false);
     expect(isQualifyingSession(5)).toBe(true);
   });
 
-  it('BR-06 기준 상수는 5이고 그 이상은 모두 인정, 0은 아님', () => {
+  it('A-11 기준 상수는 5이고 그 이상은 모두 인정, 0은 아님', () => {
     expect(STAMP_MIN_LEARNER_UTTERANCES).toBe(5);
     expect(isQualifyingSession(0)).toBe(false);
     expect(isQualifyingSession(100)).toBe(true);
   });
 });
 
-describe('BE-03 입력 규칙 상수 (BR-18, A-11, A-13)', () => {
-  it('BR-18 길이 상수', () => {
+describe('BE-03 입력 규칙 상수 (A-11, A-13, DA-03)', () => {
+  it('A-13 / DA-03 길이 상수', () => {
     expect(NICKNAME_MAX_LENGTH).toBe(12);
     expect(CUSTOM_THEME_NAME_MAX_LENGTH).toBe(20);
     expect(UTTERANCE_TEXT_MAX_LENGTH).toBe(500);

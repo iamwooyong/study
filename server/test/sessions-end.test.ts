@@ -81,7 +81,7 @@ const sessionWith = async (
 };
 
 describe('BE-12 POST /api/sessions/:id/end (FR-10, FR-12)', () => {
-  it('AC-10-1 / AC-10-2 / SC-09: 종료하면 COMPLETED·endedAt이 기록되고 교정 0건이어도 리포트가 1개 생긴다', async () => {
+  it('AC-10-1 / AC-10-2 / BR-08 / SC-09: 종료하면 COMPLETED·endedAt이 기록되고 교정 0건이어도 리포트가 1개 생긴다', async () => {
     const me = await learner();
     const travel = await createTheme('여행');
     const { sid, ids } = await sessionWith(me.id, 2, {
@@ -343,7 +343,7 @@ describe('BE-12 POST /api/sessions/:id/end (FR-10, FR-12)', () => {
   });
 
   describe('BR-10 도장 판정', () => {
-    it('BR-08 / AC-12-1: LEARNER 4개(PARTNER는 세지 않음)면 도장이 없고 isStampAwarded false', async () => {
+    it('BR-10 / AC-12-1 / AC-12-4: LEARNER 4개(PARTNER는 세지 않음)면 도장이 없고 isStampAwarded false', async () => {
       const me = await learner();
       const { sid } = await sessionWith(me.id, 4);
       await addUtterances(sid, 3, 'PARTNER', new Date(START));
@@ -357,7 +357,7 @@ describe('BE-12 POST /api/sessions/:id/end (FR-10, FR-12)', () => {
       expect(await stamps(me.id)).toEqual([]);
     });
 
-    it('AC-12-2 / SC-11: KST 10:00과 15:00에 각각 인정 세션을 끝내면 도장은 1개이고 근거는 첫 세션이다', async () => {
+    it('BR-09 / BR-10 / AC-12-2 / AC-12-3 / AC-12-4 / SC-11: KST 10:00과 15:00에 각각 인정 세션을 끝내면 도장은 1개이고 근거는 첫 세션이다', async () => {
       const me = await learner();
       const first = await sessionWith(me.id, 5, {
         startedAt: new Date('2026-12-02T00:50:00Z'),
@@ -386,7 +386,7 @@ describe('BE-12 POST /api/sessions/:id/end (FR-10, FR-12)', () => {
       ]);
     });
 
-    it('NFR-12 / AC-12-4: KST 23:50에 시작해 00:10에 끝나면 도장 날짜는 종료 시각 기준 2026-12-03', async () => {
+    it('BR-10 / NFR-12 / AC-12-4: KST 23:50에 시작해 00:10에 끝나면 도장 날짜는 종료 시각 기준 2026-12-03', async () => {
       const me = await learner();
       const { sid } = await sessionWith(me.id, 5, {
         startedAt: new Date('2026-12-02T14:50:00Z'),
@@ -560,7 +560,7 @@ describe('BE-13 GET /api/sessions/:id/report (FR-11, SC-09)', () => {
     expect(await reportCount(sid)).toBe(1);
   });
 
-  it('AC-11-1: 교정이 없는 리포트는 corrections가 빈 배열이다', async () => {
+  it('AC-11-1 / AC-11-2: 교정이 없는 리포트는 corrections가 빈 배열이다', async () => {
     const me = await learner();
     const { sid } = await sessionWith(me.id, 1);
     await end(me.cookie, sid);

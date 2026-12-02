@@ -88,11 +88,11 @@ describe('BE-04 POST /api/auth/signup (FR-01)', () => {
   });
 
   it.each([
-    ['동의 필드 없음 (AC-01-2)', { isConsentAgreed: undefined }],
-    ['동의 false (AC-01-2)', { isConsentAgreed: false }],
+    ['동의 필드 없음 (AC-01-3)', { isConsentAgreed: undefined }],
+    ['동의 false (AC-01-3)', { isConsentAgreed: false }],
     ['동의가 문자열 "true"', { isConsentAgreed: 'true' }],
-    ['닉네임 "  " (AC-01-3, BR-16)', { nickname: '  ' }],
-    ['닉네임 13자 (AC-01-4, BR-16)', { nickname: '가'.repeat(13) }],
+    ['닉네임 "  " (AC-01-2, BR-16)', { nickname: '  ' }],
+    ['닉네임 13자 (AC-01-2, BR-16)', { nickname: '가'.repeat(13) }],
     ['닉네임 없음', { nickname: undefined }],
     ['닉네임이 숫자', { nickname: 123 }],
   ])('SC-01 거부: %s → 400, 회원 행 없음', async (_label, over) => {
@@ -102,7 +102,7 @@ describe('BE-04 POST /api/auth/signup (FR-01)', () => {
     expect(await memberCount()).toBe(0);
   });
 
-  it('SC-01 거부: 중복 아이디 → 409 LOGIN_ID_TAKEN, 회원 행 수 그대로 (BR-12)', async () => {
+  it('SC-01 거부: 중복 아이디 → 409 LOGIN_ID_TAKEN, 회원 행 수 그대로 (AC-01-4)', async () => {
     await createMember({ loginId: 'hayun01' });
     const res = await signup(validSignup());
     expect(res.status).toBe(409);
@@ -124,7 +124,7 @@ describe('BE-04 POST /api/auth/signup (FR-01)', () => {
     expect(await memberCount()).toBe(2);
   });
 
-  it('SC-01 / AC-14-2: 본문의 role:"ADMIN"·status:"APPROVED"는 무시하고 LEARNER/PENDING으로 만든다', async () => {
+  it('SC-01 / AC-14-2 / BR-01 / BR-12: 본문의 role:"ADMIN"·status:"APPROVED"는 무시하고 LEARNER/PENDING으로 만든다', async () => {
     const res = await signup(
       validSignup({ role: 'ADMIN', status: 'APPROVED' }),
     );

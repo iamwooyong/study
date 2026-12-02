@@ -428,7 +428,7 @@ describe('BE-07 GET /api/sessions/current (FR-08, SC-14)', () => {
     });
   });
 
-  it('발화는 spokenAt, id 순이고 learnerUtteranceCount는 LEARNER만 센다', async () => {
+  it('AC-09-4: 발화는 spokenAt, id 순이고 learnerUtteranceCount는 LEARNER만 센다', async () => {
     const me = await learner();
     const sid = await createSession(me.id);
     // id 순과 시각 순을 일부러 엇갈리게 넣는다
