@@ -9,6 +9,7 @@ import { loadLearningSession } from '../src/features/sessions/service.ts';
 import {
   addUtterances,
   api,
+  captureLogs,
   createLoggedIn,
   createSession,
   createTheme,
@@ -522,7 +523,8 @@ describe('BE-08 POST /api/sessions/:id/utterances (FR-09)', () => {
     const res = await speak(me.cookie, sid, { text });
     expect(res.status).toBe(201);
     expect(res.body.learnerUtterance.text).toBe(text);
-    expect(await utteranceCount(sid)).toBe(1);
+    // LEARNER 1개 + PARTNER 응답 1개 (BE-10)
+    expect(await utteranceCount(sid)).toBe(2);
   });
 
   it.each([
@@ -607,5 +609,184 @@ describe('BE-08 POST /api/sessions/:id/utterances (FR-09)', () => {
     expect(unauth.body).toEqual(UNAUTH);
 
     expect(await utteranceCount(sid)).toBe(0);
+  });
+});
+
+describe('BE-10 발화 API의 대화 상대 응답 (FR-09, 원칙 2.3)', () => {
+  const PARTNER_FAILED = err(
+    'PARTNER_REPLY_FAILED',
+    '응답을 받지 못했어요. 다시 말해 주세요.',
+  );
+  const rowsOf = async (sessionId: string) =>
+    (
+      await pool.query<{ speaker: string; text: string }>(
+        'SELECT speaker, text FROM utterance WHERE session_id = $1 ORDER BY spoken_at, id',
+        [sessionId],
+      )
+    ).rows;
+  const statusOf = async (sessionId: string) =>
+    (
+      await pool.query<{ status: string }>(
+        'SELECT status FROM learning_session WHERE id = $1',
+        [sessionId],
+      )
+    ).rows[0]?.status;
+
+  it('AC-09-2 / SC-08: 대화 상대 응답이 PARTNER로 저장되고, 모킹은 언어·난이도·테마·최근 발화를 받는다', async () => {
+    const me = await learner();
+    const soccer = await createTheme('축구', 'CUSTOM');
+    const sid = await createSession(me.id, {
+      themeId: soccer,
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+    });
+    await addUtterances(sid, 1, 'LEARNER', new Date('2026-12-03T00:50:00Z'));
+    await addUtterances(sid, 1, 'PARTNER', new Date('2026-12-03T00:51:00Z'));
+
+    const res = await speak(me.cookie, sid, { text: 'こんにちは' });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      learnerUtterance: {
+        id: expect.any(String),
+        speaker: 'LEARNER',
+        text: 'こんにちは',
+        spokenAt: NOW,
+      },
+      partnerUtterance: {
+        id: expect.any(String),
+        speaker: 'PARTNER',
+        text: 'Nice! Tell me more.',
+        spokenAt: NOW,
+      },
+      learnerUtteranceCount: 2,
+    });
+    expect(await rowsOf(sid)).toEqual([
+      { speaker: 'LEARNER', text: 'utterance 1' },
+      { speaker: 'PARTNER', text: 'utterance 1' },
+      { speaker: 'LEARNER', text: 'こんにちは' },
+      { speaker: 'PARTNER', text: 'Nice! Tell me more.' },
+    ]);
+
+    expect(generatePartnerReply).toHaveBeenCalledTimes(1);
+    const input = vi.mocked(generatePartnerReply).mock.calls[0]?.[0];
+    expect(input).toMatchObject({
+      targetLanguage: 'JA',
+      difficultyLevel: 'MIDDLE_SCHOOL',
+      themeName: '축구',
+    });
+    // 최근 발화는 시간순이고 마지막이 방금 한 발화다
+    expect(
+      input?.recentUtterances.map(({ speaker, text }) => ({ speaker, text })),
+    ).toEqual([
+      { speaker: 'LEARNER', text: 'utterance 1' },
+      { speaker: 'PARTNER', text: 'utterance 1' },
+      { speaker: 'LEARNER', text: 'こんにちは' },
+    ]);
+    expect(generateCorrections).not.toHaveBeenCalled();
+  });
+
+  it('AC-09-5 / SC-15: 모킹이 throw하면 502 PARTNER_REPLY_FAILED, 키가 새지 않고 LEARNER 발화는 남으며 다음 발화는 정상이다', async () => {
+    const logs = captureLogs();
+    const me = await learner();
+    const sid = await createSession(me.id);
+    vi.mocked(generatePartnerReply).mockRejectedValueOnce(
+      new Error('sk-ant-xxx boom'),
+    );
+
+    const res = await speak(me.cookie, sid, { text: 'first try' });
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual(PARTNER_FAILED);
+    expect(JSON.stringify(res.body)).not.toContain('sk-ant');
+    expect(await rowsOf(sid)).toEqual([
+      { speaker: 'LEARNER', text: 'first try' },
+    ]);
+    expect(await statusOf(sid)).toBe('IN_PROGRESS');
+
+    // SC-15 대체 흐름: 다시 말하면 정상 진행된다
+    const retry = await speak(me.cookie, sid, { text: 'second try' });
+    expect(retry.status).toBe(201);
+    expect(retry.body.partnerUtterance.text).toBe('Nice! Tell me more.');
+    expect(retry.body.learnerUtteranceCount).toBe(2);
+    expect(await rowsOf(sid)).toEqual([
+      { speaker: 'LEARNER', text: 'first try' },
+      { speaker: 'LEARNER', text: 'second try' },
+      { speaker: 'PARTNER', text: 'Nice! Tell me more.' },
+    ]);
+
+    await vi.waitFor(() => {
+      expect(logs.lines().some((l) => l.event === 'http_request')).toBe(true);
+    });
+    expect(logs.raw()).not.toContain('sk-ant');
+    expect(logs.raw()).not.toContain('first try');
+  });
+
+  it.each([
+    ['빈 문자열', ''],
+    ['공백만', '  \n '],
+  ])(
+    '응답이 %s이면 502이고 PARTNER 발화가 저장되지 않는다',
+    async (_label, reply) => {
+      const me = await learner();
+      const sid = await createSession(me.id);
+      vi.mocked(generatePartnerReply).mockResolvedValueOnce(reply);
+      const res = await speak(me.cookie, sid, { text: 'hello' });
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual(PARTNER_FAILED);
+      expect(await rowsOf(sid)).toEqual([
+        { speaker: 'LEARNER', text: 'hello' },
+      ]);
+    },
+  );
+
+  it.each([
+    ['600자', 'b'.repeat(600), 'b'.repeat(500)],
+    ['이모지 600개 (코드 포인트 기준)', '😀'.repeat(600), '😀'.repeat(500)],
+    ['앞뒤 공백', '  Good job!  ', 'Good job!'],
+  ])(
+    '4장 결정 7: 응답이 %s이면 trim 후 500자 이내로 저장된다',
+    async (_label, reply, stored) => {
+      const me = await learner();
+      const sid = await createSession(me.id);
+      vi.mocked(generatePartnerReply).mockResolvedValueOnce(reply);
+      const res = await speak(me.cookie, sid, { text: 'hello' });
+      expect(res.status).toBe(201);
+      expect(res.body.partnerUtterance.text).toBe(stored);
+      expect((await rowsOf(sid))[1]).toEqual({
+        speaker: 'PARTNER',
+        text: stored,
+      });
+    },
+  );
+
+  it('BR-13: 응답을 기다리는 사이 세션이 끝나면 409이고 PARTNER 발화가 붙지 않는다', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    vi.mocked(generatePartnerReply).mockImplementationOnce(async () => {
+      await pool.query(
+        "UPDATE learning_session SET status = 'COMPLETED', ended_at = $2 WHERE id = $1",
+        [sid, new Date(NOW)],
+      );
+      return 'late reply';
+    });
+    const res = await speak(me.cookie, sid, { text: 'hello' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual(NOT_IN_PROGRESS);
+    expect(await rowsOf(sid)).toEqual([{ speaker: 'LEARNER', text: 'hello' }]);
+  });
+
+  it('DA-07 보조: Claude 호출 중에는 빌려 간 DB 커넥션이 없고, LEARNER 발화는 이미 커밋돼 있다', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    const borrowed: number[] = [];
+    let committed: unknown;
+    vi.mocked(generatePartnerReply).mockImplementationOnce(async () => {
+      borrowed.push(pool.totalCount - pool.idleCount);
+      committed = await rowsOf(sid);
+      return 'ok';
+    });
+    const res = await speak(me.cookie, sid, { text: 'hello' });
+    expect(res.status).toBe(201);
+    expect(borrowed).toEqual([0]);
+    expect(committed).toEqual([{ speaker: 'LEARNER', text: 'hello' }]);
   });
 });

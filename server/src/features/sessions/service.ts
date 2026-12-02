@@ -1,3 +1,4 @@
+import { generatePartnerReply } from '../../claude/client.ts';
 import { query, withTransaction } from '../../db.ts';
 import type {
   DifficultyLevel,
@@ -5,6 +6,7 @@ import type {
   Speaker,
   TargetLanguage,
 } from '../../domain/enums.ts';
+import { UTTERANCE_TEXT_MAX_LENGTH } from '../../domain/rules.ts';
 import { AppError } from '../../http/errors.ts';
 import type { Theme } from '../themes/service.ts';
 
@@ -127,7 +129,11 @@ export async function createUtterance(input: {
   now: Date;
   reqId: string;
   startMs: number;
-}): Promise<{ learnerUtterance: Utterance; learnerUtteranceCount: number }> {
+}): Promise<{
+  learnerUtterance: Utterance;
+  partnerUtterance: Utterance;
+  learnerUtteranceCount: number;
+}> {
   // FOR SHARE: 종료 트랜잭션과 겹쳐도 COMPLETED 세션에 발화가 붙지 않게 한다 (BR-13)
   const { rows } = await query<Utterance>(
     `INSERT INTO utterance (session_id, speaker, text, spoken_at)
@@ -148,8 +154,44 @@ export async function createUtterance(input: {
         : 'NOT_FOUND',
     );
   }
+
+  // Claude 호출은 트랜잭션·커넥션 점유 없이 한다 (DA-07)
+  const session = await loadOrThrow(input.sessionId);
+  const { rows: utterances } = await query<{ speaker: Speaker; text: string }>(
+    'SELECT speaker, text FROM utterance WHERE session_id = $1 ORDER BY spoken_at, id',
+    [input.sessionId],
+  );
+  let reply: string;
+  try {
+    reply = await generatePartnerReply({
+      targetLanguage: session.targetLanguage,
+      difficultyLevel: session.difficultyLevel,
+      themeName: session.theme.name,
+      recentUtterances: utterances,
+    });
+  } catch (e) {
+    throw new AppError('PARTNER_REPLY_FAILED', { cause: e });
+  }
+  // DB CHECK(500자) 위반으로 500이 나지 않게 코드 포인트 기준으로 자른다
+  const partnerText = [...reply.trim()]
+    .slice(0, UTTERANCE_TEXT_MAX_LENGTH)
+    .join('')
+    .trim();
+  if (partnerText === '') throw new AppError('PARTNER_REPLY_FAILED');
+
+  const partner = await query<Utterance>(
+    `INSERT INTO utterance (session_id, speaker, text, spoken_at)
+     SELECT s.id, 'PARTNER', $3::text, $4::timestamptz FROM learning_session s
+     WHERE s.id = $1 AND s.member_id = $2 AND s.status = 'IN_PROGRESS' FOR SHARE OF s
+     RETURNING id, speaker, text, spoken_at AS "spokenAt"`,
+    [input.sessionId, input.memberId, partnerText, input.now],
+  );
+  const partnerUtterance = partner.rows[0];
+  // 응답을 기다리는 사이 세션이 종료됐다
+  if (!partnerUtterance) throw new AppError('SESSION_NOT_IN_PROGRESS');
   return {
     learnerUtterance,
+    partnerUtterance,
     learnerUtteranceCount: await countLearnerUtterances(input.sessionId),
   };
 }

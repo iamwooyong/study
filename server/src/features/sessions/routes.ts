@@ -10,6 +10,7 @@ import {
 } from '../../domain/rules.ts';
 import { currentMember, requireRole } from '../../http/auth.ts';
 import { AppError, ID_PATTERN, parseIdParam } from '../../http/errors.ts';
+import { endLearningSession } from './end.ts';
 import {
   createUtterance,
   getCurrentLearningSession,
@@ -80,5 +81,20 @@ sessionsRouter.post(
       startMs: res.locals.startMs,
     });
     res.status(201).json(result);
+  },
+);
+
+sessionsRouter.post(
+  '/api/sessions/:id/end',
+  ...requireRole('LEARNER'),
+  async (req: Request<{ id: string }>, res) => {
+    res.json(
+      await endLearningSession({
+        memberId: currentMember(res).id,
+        sessionId: parseIdParam(req.params.id),
+        now: new Date(),
+        reqId: res.locals.reqId,
+      }),
+    );
   },
 );
