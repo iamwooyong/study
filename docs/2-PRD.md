@@ -5,11 +5,11 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRD-01 |
-| 버전 | v0.4 |
+| 버전 | v0.5 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
 | 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.5) |
-| 기술 결정 상세 | `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.5). 배포·인증 등 구현 결정의 근거(DQ/DA ID) |
+| 기술 결정 상세 | `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.6). 배포·인증 등 구현 결정의 근거(DQ/DA ID) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -20,6 +20,7 @@
 | v0.2 | 2026-12-02 | 결정 반영: 난이도 7단계, 대화 상대·교정에 Claude API 사용, 경쟁사 "수준별 대화 상대 선택" = 난이도 선택, P0 추가 3항목(재진입·관리자 시드·종료 전 안내) 확정, 제품명 "스터디 앱" 확정, 모델 Claude Sonnet 5.5, 동시 사용자 목표 100명 → 최대 5명 |
 | v0.3 | 2026-12-02 | 도메인 v0.5와 정합성 맞춤: 난이도 규칙 BR-18 참조, Q-04 결정 반영, RK-03의 "저비용 모델"을 Sonnet 5.5로 정정, 충돌 기록 위치(14.3) 정정, AC-06 순서 정리 |
 | v0.4 | 2026-12-03 | 원칙 문서 v0.4 결정 반영(기술 스택 정합성 검토): 배포 Vercel(FE·BE 분리) + Neon, 하위 도메인(9.1, 9.2), 인증 DB 세션 + HttpOnly 쿠키와 `auth_session` 테이블(NFR-05, 10장), 비밀번호 해시 표현(NFR-06), `GET /api/me`·`GET /api/health` 추가(9.3), Day 1 배포 확인(11장), 호스팅 비용 리스크 RK-09, PQ-05 범위 확대 |
+| v0.5 | 2026-12-03 | 9.4 기술 스택 표 추가(원칙 문서 2.5 선택 반영) |
 
 **작성 원칙**
 
@@ -297,6 +298,35 @@
 | GET | `/api/me/stamps` | FR-13 (오늘 도장 여부, 연속 학습일) |
 | GET | `/api/me` | FR-02 (앱 시작 시 로그인 회원 조회) |
 | GET | `/api/health` | 운영 (DB 연결 확인) |
+
+### 9.4 기술 스택
+
+9.1 제약(React, Node.js + Express, PostgreSQL) 안에서 의존성이 가장 적은 조합을 고른다. 선택 이유와 재검토 기준은 원칙 문서 1.1, 2.5.
+
+| 영역 | 항목 | 선택 | 관련 |
+|---|---|---|---|
+| 공통 | 언어 | TypeScript (프론트·백엔드) | — |
+| 프론트엔드 | 프레임워크·빌드 | React + Vite | 9.1 |
+| | 라우팅 | React Router | 화면 8개 |
+| | 스타일 | 일반 CSS(분기점 768px 1개), UI 라이브러리 없음 | NFR-10 |
+| | 상태 관리 | React 내장(`useState`/`useReducer`/Context), 별도 라이브러리 없음 | — |
+| | 음성 | 브라우저 Web Speech API (STT/TTS) | PA-01, NFR-11 |
+| | 호스팅 | Vercel (`app.<도메인>`) | 9.1 |
+| 백엔드 | 프레임워크 | Express 5 (Node.js) | 9.1 |
+| | LLM | Claude API, `claude-sonnet-5-5` (`@anthropic-ai/sdk`) | PA-08, NFR-07 |
+| | 인증 | DB 세션(`auth_session`) + HttpOnly 쿠키 | NFR-05 |
+| | 비밀번호 해시 | `crypto.scrypt` 권장 (확정은 원칙 DQ-02) | NFR-06 |
+| | 실행·호스팅 | Vercel Functions (`api.<도메인>`), CORS 허용 출처 지정 | 9.1 |
+| 데이터베이스 | DBMS | PostgreSQL (운영 Neon, 로컬 Docker) | 9.1 |
+| | 접근 방식 | 순수 SQL + `pg`, ORM·쿼리 빌더 없음 | NFR-04 |
+| | 마이그레이션 | 번호 붙은 `.sql` 파일 + 실행 스크립트 | — |
+| 품질 | 테스트 | Vitest (프론트·백엔드 공통), 통합 테스트는 실제 PostgreSQL | KPI-04, KPI-05 |
+| | 린트·포맷 | Biome | — |
+| | 부하 테스트 | k6 | KPI-01~03 |
+
+- 런타임 의존성: 서버 `express`, `pg`, `@anthropic-ai/sdk` / 웹 `react`, `react-dom`, `react-router`. 이 외 추가는 원칙 문서 2.4 기준을 따른다.
+- 쓰지 않는 것: ORM, 전역 상태관리·데이터 패칭 라이브러리, UI 컴포넌트 라이브러리, JWT, 마이크로서비스(이유는 원칙 문서 1.1).
+
 
 ## 10. 데이터 모델 개요
 

@@ -8,7 +8,7 @@
 | 버전 | v0.6 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.5), `docs/2-PRD.md` (DOC-PRD-01 v0.4), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.2), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.2) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.5), `docs/2-PRD.md` (DOC-PRD-01 v0.5), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.2), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.2) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
