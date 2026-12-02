@@ -166,9 +166,9 @@ flowchart LR
 - `docker-compose.yml`: PostgreSQL 1개에 개발 DB와 테스트 DB(`study_test`)를 둔다.
 
 **완료 조건**
-- [ ] `docker compose up db` 후 개발 DB와 `study_test`에 각각 접속된다.
-- [ ] `server/.env`, `web/.env`를 만들어도 `git status`에 나타나지 않는다.
-- [ ] BE-01·FE-01이 끝난 뒤 루트에서 `npm run check`가 오류 없이 끝난다.
+- [x] `docker compose up db` 후 개발 DB와 `study_test`에 각각 접속된다. (2026-12-03: Docker 미사용 PC라 Homebrew PostgreSQL 15로 대체 확인. docker-compose.yml은 미실행)
+- [x] `server/.env`, `web/.env`를 만들어도 `git status`에 나타나지 않는다.
+- [ ] BE-01·FE-01이 끝난 뒤 루트에서 `npm run check`가 오류 없이 끝난다. (2026-12-03: server 부분 통과, web은 FE-01 후 재확인)
 
 #### OPS-02 Vercel·Neon·도메인 구성과 빈 앱 배포 확인
 
@@ -291,9 +291,9 @@ flowchart LR
 - `server/package.json`에 `migrate` 스크립트를 추가한다(개발 DB·테스트 DB 각각 실행).
 
 **완료 조건**
-- [ ] 같은 DB에 두 번 실행하면 두 번째에는 아무것도 적용하지 않는다.
-- [ ] 문법 오류가 있는 임시 마이그레이션은 롤백되고 `schema_migrations`에 기록되지 않는다(확인 뒤 파일 삭제).
-- [ ] `date` 컬럼 값이 `'YYYY-MM-DD'` 문자열로 조회된다 (BR-09~BR-11 날짜 밀림 방지).
+- [x] 같은 DB에 두 번 실행하면 두 번째에는 아무것도 적용하지 않는다.
+- [x] 문법 오류가 있는 임시 마이그레이션은 롤백되고 `schema_migrations`에 기록되지 않는다(확인 뒤 파일 삭제).
+- [x] `date` 컬럼 값이 `'YYYY-MM-DD'` 문자열로 조회된다 (BR-09~BR-11 날짜 밀림 방지).
 
 #### DB-02 `001_init.sql` 이전·적용 검증
 
@@ -356,10 +356,10 @@ flowchart LR
 - **DQ-07**: 로컬에서 `node --watch src/server.ts`가 되는지 확인하고, 안 되면 `tsx`로 바꾼다.
 
 **완료 조건**
-- [ ] 로컬에서 `src/server.ts`로 `:3000`이 뜬다. DQ-07 결과(타입 제거 실행 또는 `tsx`)를 기록한다.
-- [ ] `config.test.ts`: 필수 변수가 빠지면 오류, `VERCEL_ENV=production`과 `CORS_ORIGIN_PATTERN`이 함께 있으면 오류 (원칙 5.10).
-- [ ] 모델 ID는 `CLAUDE_MODEL`(기본 `claude-sonnet-5-5`)로만 읽고, 코드에 API 키나 모델 ID가 하드코딩되어 있지 않다.
-- [ ] `tsc --noEmit`이 통과한다.
+- [x] 로컬에서 `src/server.ts`로 `:3000`이 뜬다. DQ-07 결과(타입 제거 실행 또는 `tsx`)를 기록한다. (DQ-07: Node 24.23.0 타입 제거 실행 `node --watch src/server.ts`로 동작, tsx 불필요)
+- [x] `config.test.ts`: 필수 변수가 빠지면 오류, `VERCEL_ENV=production`과 `CORS_ORIGIN_PATTERN`이 함께 있으면 오류 (원칙 5.10).
+- [x] 모델 ID는 `CLAUDE_MODEL`(기본 `claude-sonnet-5-5`)로만 읽고, 코드에 API 키나 모델 ID가 하드코딩되어 있지 않다.
+- [x] `tsc --noEmit`이 통과한다.
 
 #### BE-02 HTTP 공통: CORS·CSRF·오류·요청 로그·헬스 체크
 
