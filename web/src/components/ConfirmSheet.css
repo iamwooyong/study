@@ -1,0 +1,53 @@
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.4);
+}
+.sheet {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 16px;
+  border-radius: 16px 16px 0 0;
+  background: #fff;
+}
+.sheet h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sheet-actions button {
+  min-height: 48px;
+  border: 2px solid #1a56db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a56db;
+  cursor: pointer;
+}
+.sheet-actions .sheet-primary {
+  background: #1a56db;
+  color: #fff;
+}
+@media (min-width: 768px) {
+  .sheet-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+  .sheet {
+    width: 400px;
+    border-radius: 12px;
+  }
+  .sheet-actions {
+    flex-direction: row-reverse;
+  }
+  .sheet-actions button {
+    flex: 1;
+  }
+}

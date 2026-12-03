@@ -1,0 +1,186 @@
+.talk {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 200px; /* 모바일 고정 버튼 자리 */
+}
+.talk-info {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+}
+.talk-info p {
+  margin: 0;
+}
+.talk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-weight: 700;
+}
+.talk-meta span + span::before {
+  content: "·";
+  margin-right: 8px;
+}
+.talk-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.talk-empty {
+  color: #555;
+}
+.bubble {
+  box-sizing: border-box;
+  max-width: 85%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.bubble.me {
+  align-self: flex-end;
+  background: #1a56db;
+  color: #fff;
+}
+.bubble.bot {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: #eef0f4;
+}
+.bubble.bot.playing {
+  outline: 3px solid #1a56db;
+}
+.bubble.bot button {
+  min-height: 48px;
+  padding: 0 12px;
+}
+.talk-bottom {
+  scroll-margin-bottom: 200px;
+}
+.talk-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fff;
+  border-top: 1px solid #ddd;
+}
+.talk-controls .hint,
+.talk-controls p {
+  margin: 0;
+}
+.talk-error {
+  padding: 8px 12px;
+  background: #fde8e8;
+  color: #b00020;
+}
+.talk-interim {
+  padding: 8px 12px;
+  background: #eef0f4;
+  overflow-wrap: anywhere;
+}
+.talk-mic {
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: #1a56db;
+  color: #fff;
+  cursor: pointer;
+}
+.talk-mic.on {
+  background: #c81e1e;
+  animation: talk-blink 1s infinite;
+}
+.talk-mic:disabled {
+  background: #ccc;
+  color: #666;
+  animation: none;
+  cursor: not-allowed;
+}
+.talk-text {
+  display: flex;
+  gap: 8px;
+}
+.talk-text input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+.talk-text button,
+.talk-end {
+  min-width: 48px;
+  padding: 0 16px;
+  cursor: pointer;
+}
+.talk-ending {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.95);
+  font-size: 20px;
+}
+@keyframes talk-blink {
+  50% {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-mic.on {
+    animation: none;
+  }
+}
+@media (min-width: 768px) {
+  .talk {
+    grid-template-columns: 2fr 1fr;
+    grid-template-areas: "log info" "ctrl info";
+    align-items: start;
+    gap: 16px 24px;
+    padding-bottom: 0;
+  }
+  .talk-info {
+    grid-area: info;
+    position: static;
+    padding: 16px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+  .talk-meta {
+    flex-direction: column;
+    font-weight: 400;
+  }
+  .talk-meta span + span::before {
+    content: none;
+  }
+  .talk-log {
+    grid-area: log;
+    height: 55vh;
+    overflow-y: auto;
+  }
+  .talk-bottom {
+    scroll-margin-bottom: 0;
+  }
+  .talk-controls {
+    grid-area: ctrl;
+    position: static;
+    padding: 0;
+    border: 0;
+  }
+}
