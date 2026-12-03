@@ -28,6 +28,9 @@ export function TalkPage() {
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
   const listenRef = useRef<ReturnType<typeof listen> | null>(null);
+  // 통화 중이면 응답 재생이 끝날 때마다 자동으로 다시 듣는다
+  const callRef = useRef(false);
+  const [inCall, setInCall] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export function TalkPage() {
       });
     return () => {
       alive = false;
+      callRef.current = false;
       listenRef.current?.abort();
       if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     };
@@ -105,6 +109,25 @@ export function TalkPage() {
     else if (r.status === 'unsupported' || r.status === 'denied')
       dispatch({ type: 'UNAVAILABLE' });
     else dispatch({ type: 'LISTEN_EMPTY' });
+    return r.status;
+  };
+
+  const startCall = async () => {
+    callRef.current = true;
+    setInCall(true);
+    while (callRef.current) {
+      const status = await startListening();
+      // 말이 없었으면 계속 듣고, 마이크를 쓸 수 없거나 인식 오류면 통화를 끝낸다(오류 반복 방지)
+      if (status !== 'ok' && status !== 'no-speech') break;
+    }
+    callRef.current = false;
+    setInCall(false);
+  };
+
+  const hangUp = () => {
+    callRef.current = false;
+    listenRef.current?.abort();
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   };
 
   const replay = async (text: string) => {
@@ -214,7 +237,7 @@ export function TalkPage() {
         {listening && (
           <p className="talk-interim">인식 중: "{state.interim}"</p>
         )}
-        {state.heardNothing && phase === 'idle' && (
+        {state.heardNothing && phase === 'idle' && !inCall && (
           <p className="hint">말이 들리지 않았어요. 다시 말해 주세요.</p>
         )}
         {state.textOnly ? (
@@ -237,28 +260,54 @@ export function TalkPage() {
               </button>
             </form>
           </>
+        ) : inCall ? (
+          <>
+            <p className="talk-call" role="status">
+              📞 통화 중 ·{' '}
+              {listening
+                ? '듣고 있어요. 말해 보세요'
+                : phase === 'waiting'
+                  ? '생각 중…'
+                  : phase === 'playing'
+                    ? '말하는 중…'
+                    : '연결 중…'}
+            </p>
+            <button type="button" className="talk-mic on" onClick={hangUp}>
+              📵 끊기
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            className={`talk-mic${listening ? ' on' : ''}`}
-            disabled={phase === 'waiting' || phase === 'playing' || ending}
-            onClick={() =>
-              listening ? listenRef.current?.stop() : void startListening()
-            }
-          >
-            {listening
-              ? '■ 말하기 멈춤'
-              : phase === 'waiting'
-                ? '… 생각 중'
-                : showReplyFailed
-                  ? '🎤 다시 말하기'
-                  : '🎤 말하기 시작'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="talk-call-start"
+              disabled={phase !== 'idle' && phase !== 'failed'}
+              onClick={() => void startCall()}
+            >
+              📞 전화 걸기
+            </button>
+            <button
+              type="button"
+              className={`talk-mic${listening ? ' on' : ''}`}
+              disabled={phase === 'waiting' || phase === 'playing' || ending}
+              onClick={() =>
+                listening ? listenRef.current?.stop() : void startListening()
+              }
+            >
+              {listening
+                ? '■ 말하기 멈춤'
+                : phase === 'waiting'
+                  ? '… 생각 중'
+                  : showReplyFailed
+                    ? '🎤 다시 말하기'
+                    : '🎤 말하기 시작'}
+            </button>
+          </>
         )}
         <button
           type="button"
           className="talk-end"
-          disabled={busy || listening}
+          disabled={busy || listening || inCall}
           onClick={requestEnd}
         >
           학습 종료

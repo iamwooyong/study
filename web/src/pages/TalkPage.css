@@ -184,3 +184,21 @@
     border: 0;
   }
 }
+.talk-call {
+  padding: 8px 12px;
+  background: #e6f4ea;
+  font-weight: 700;
+}
+.talk-call-start {
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: #0e7a3a;
+  color: #fff;
+  cursor: pointer;
+}
+.talk-call-start:disabled {
+  background: #ccc;
+  color: #666;
+  cursor: not-allowed;
+}
