@@ -39,6 +39,8 @@ const TABLE: [ErrorCode, number, string][] = [
   ['SESSION_ALREADY_IN_PROGRESS', 409, '진행 중인 학습이 있어요.'],
   ['SESSION_NOT_IN_PROGRESS', 409, '이미 끝난 학습이에요.'],
   ['PARTNER_REPLY_FAILED', 502, '응답을 받지 못했어요. 다시 말해 주세요.'],
+  ['TTS_FAILED', 502, '음성을 만들지 못했어요.'],
+  ['TTS_UNAVAILABLE', 503, '고품질 음성을 쓸 수 없어요.'],
   ['INTERNAL_ERROR', 500, '잠시 후 다시 시도해 주세요.'],
 ];
 
@@ -110,7 +112,7 @@ function loggedLines(spy: ReturnType<typeof spyLog>) {
 }
 
 describe('BE-02 errors.ts 오류 코드 표 (원칙 3.4)', () => {
-  it('코드는 정확히 14개이고 표와 같다', () => {
+  it('코드는 정확히 16개이고 표와 같다', () => {
     expect(Object.keys(ERROR_STATUS).sort()).toEqual(
       TABLE.map(([c]) => c).sort(),
     );

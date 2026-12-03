@@ -19,6 +19,12 @@ const anthropic = new Anthropic({
 
 const RECENT_UTTERANCE_LIMIT = 20;
 
+// 대화가 상대 발화(통화 시작 인사)로 시작하면 Messages API가 user로 시작하도록 앞에 붙인다
+const CALL_STARTED = '(The learner started a voice call.)';
+// 통화 시작 인사를 만들 때 마지막 user 메시지로 붙인다
+const GREETING_CUE =
+  '(The learner just started a voice call. Greet them briefly and start the conversation about the topic with one easy question.)';
+
 function joinText(content: Anthropic.ContentBlock[]): string {
   return content
     .map((block) => (block.type === 'text' ? block.text : ''))
@@ -31,6 +37,8 @@ export async function generatePartnerReply(input: {
   difficultyLevel: DifficultyLevel;
   themeName: string;
   recentUtterances: { speaker: Speaker; text: string }[];
+  /** true면 통화 시작 인사를 만든다 */
+  greeting?: boolean;
 }): Promise<string> {
   const messages: Anthropic.MessageParam[] = input.recentUtterances
     .slice(-RECENT_UTTERANCE_LIMIT)
@@ -38,8 +46,10 @@ export async function generatePartnerReply(input: {
       role: u.speaker === 'LEARNER' ? 'user' : 'assistant',
       content: u.text,
     }));
-  // Messages API는 user 메시지로 시작해야 한다
-  while (messages[0]?.role === 'assistant') messages.shift();
+  if (input.greeting) messages.push({ role: 'user', content: GREETING_CUE });
+  // Messages API는 user 메시지로 시작해야 한다. 상대 발화를 버리면 Claude가 자기 인사를 모르므로 앞에 붙인다
+  if (messages[0]?.role === 'assistant')
+    messages.unshift({ role: 'user', content: CALL_STARTED });
 
   const response = await anthropic.messages.create({
     model: config.claudeModel,

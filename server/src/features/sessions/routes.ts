@@ -12,6 +12,7 @@ import { currentMember, requireRole } from '../../http/auth.ts';
 import { AppError, ID_PATTERN, parseIdParam } from '../../http/errors.ts';
 import { endLearningSession, getLearningReport } from './end.ts';
 import {
+  createGreeting,
   createUtterance,
   getCurrentLearningSession,
   startLearningSession,
@@ -76,6 +77,21 @@ sessionsRouter.post(
       memberId: currentMember(res).id,
       sessionId,
       text,
+      now: new Date(),
+      reqId: res.locals.reqId,
+      startMs: res.locals.startMs,
+    });
+    res.status(201).json(result);
+  },
+);
+
+sessionsRouter.post(
+  '/api/sessions/:id/greeting',
+  ...requireRole('LEARNER'),
+  async (req: Request<{ id: string }>, res) => {
+    const result = await createGreeting({
+      memberId: currentMember(res).id,
+      sessionId: parseIdParam(req.params.id),
       now: new Date(),
       reqId: res.locals.reqId,
       startMs: res.locals.startMs,

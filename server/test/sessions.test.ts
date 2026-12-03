@@ -875,3 +875,83 @@ describe('BE-16 partner_reply 응답 지연 로그 (FR-15, NFR-01)', () => {
     expect(generatePartnerReply).not.toHaveBeenCalled();
   });
 });
+
+describe('BE-18 POST /api/sessions/:id/greeting (통화 시작 인사)', () => {
+  const greet = (cookie: string | undefined, sessionId: string) =>
+    api('POST', `/api/sessions/${sessionId}/greeting`, { cookie });
+  const partnerRows = async (sessionId: string) =>
+    (
+      await pool.query<{ speaker: string; text: string }>(
+        'SELECT speaker, text FROM utterance WHERE session_id = $1 ORDER BY spoken_at, id',
+        [sessionId],
+      )
+    ).rows;
+
+  it('대화 상대 인사가 PARTNER 발화로 저장되고, 모킹은 greeting과 세션 정보를 받는다', async () => {
+    vi.mocked(generatePartnerReply).mockResolvedValue(
+      'Hi! Do you like to travel?',
+    );
+    const me = await learner();
+    const sid = await createSession(me.id, { targetLanguage: 'EN' });
+
+    const res = await greet(me.cookie, sid);
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      partnerUtterance: {
+        id: expect.any(String),
+        speaker: 'PARTNER',
+        text: 'Hi! Do you like to travel?',
+        spokenAt: NOW,
+      },
+    });
+    expect(await partnerRows(sid)).toEqual([
+      { speaker: 'PARTNER', text: 'Hi! Do you like to travel?' },
+    ]);
+    expect(generatePartnerReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetLanguage: 'EN',
+        recentUtterances: [],
+        greeting: true,
+      }),
+    );
+  });
+
+  it('도장 인정 발화 수(LEARNER)는 늘지 않는다', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    await greet(me.cookie, sid);
+    const res = await current(me.cookie);
+    expect(res.body.learningSession.learnerUtteranceCount).toBe(0);
+  });
+
+  it('Claude 실패는 502, 아무것도 저장하지 않는다', async () => {
+    vi.mocked(generatePartnerReply).mockRejectedValue(new Error('down'));
+    const me = await learner();
+    const sid = await createSession(me.id);
+    const res = await greet(me.cookie, sid);
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('PARTNER_REPLY_FAILED');
+    expect(await partnerRows(sid)).toEqual([]);
+  });
+
+  it('남의 세션·없는 세션은 404, 끝난 세션은 409, Claude를 부르지 않는다', async () => {
+    const me = await learner();
+    const other = await createLoggedIn({ loginId: 'other1' });
+    const othersId = await createSession(other.id);
+    const done = await createSession(me.id, {
+      status: 'COMPLETED',
+      endedAt: new Date(),
+    });
+    expect((await greet(me.cookie, othersId)).body).toEqual(NOT_FOUND);
+    expect((await greet(me.cookie, '999999')).body).toEqual(NOT_FOUND);
+    expect((await greet(me.cookie, done)).body).toEqual(NOT_IN_PROGRESS);
+    expect(generatePartnerReply).not.toHaveBeenCalled();
+  });
+
+  it('로그인 안 함 401, 관리자 403', async () => {
+    const me = await learner();
+    const sid = await createSession(me.id);
+    expect((await greet(undefined, sid)).body).toEqual(UNAUTH);
+    expect((await greet((await admin()).cookie, sid)).body).toEqual(FORBIDDEN);
+  });
+});

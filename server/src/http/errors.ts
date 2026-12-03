@@ -15,6 +15,8 @@ export const ERROR_STATUS = {
   SESSION_ALREADY_IN_PROGRESS: 409,
   SESSION_NOT_IN_PROGRESS: 409,
   PARTNER_REPLY_FAILED: 502,
+  TTS_FAILED: 502,
+  TTS_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -34,6 +36,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   SESSION_ALREADY_IN_PROGRESS: '진행 중인 학습이 있어요.',
   SESSION_NOT_IN_PROGRESS: '이미 끝난 학습이에요.',
   PARTNER_REPLY_FAILED: '응답을 받지 못했어요. 다시 말해 주세요.',
+  TTS_FAILED: '음성을 만들지 못했어요.',
+  TTS_UNAVAILABLE: '고품질 음성을 쓸 수 없어요.',
   INTERNAL_ERROR: '잠시 후 다시 시도해 주세요.',
 };
 

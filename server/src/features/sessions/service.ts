@@ -156,6 +156,23 @@ export async function createUtterance(input: {
     );
   }
 
+  const partnerUtterance = await addPartnerReply(input);
+  return {
+    learnerUtterance,
+    partnerUtterance,
+    learnerUtteranceCount: await countLearnerUtterances(input.sessionId),
+  };
+}
+
+/** 지금까지의 대화로 대화 상대 응답(또는 통화 시작 인사)을 만들어 PARTNER 발화로 저장한다. */
+async function addPartnerReply(input: {
+  memberId: string;
+  sessionId: string;
+  now: Date;
+  reqId: string;
+  startMs: number;
+  greeting?: boolean;
+}): Promise<Utterance> {
   // Claude 호출은 트랜잭션·커넥션 점유 없이 한다 (DA-07)
   const session = await loadOrThrow(input.sessionId);
   const { rows: utterances } = await query<{ speaker: Speaker; text: string }>(
@@ -172,6 +189,7 @@ export async function createUtterance(input: {
       difficultyLevel: session.difficultyLevel,
       themeName: session.theme.name,
       recentUtterances: utterances,
+      greeting: input.greeting,
     });
     // DB CHECK(500자) 위반으로 500이 나지 않게 코드 포인트 기준으로 자른다
     partnerText = [...reply.trim()]
@@ -203,9 +221,25 @@ export async function createUtterance(input: {
   const partnerUtterance = partner.rows[0];
   // 응답을 기다리는 사이 세션이 종료됐다
   if (!partnerUtterance) throw new AppError('SESSION_NOT_IN_PROGRESS');
+  return partnerUtterance;
+}
+
+/** 통화 시작 시 대화 상대가 먼저 인사한다. 본인의 IN_PROGRESS 세션만. */
+export async function createGreeting(input: {
+  memberId: string;
+  sessionId: string;
+  now: Date;
+  reqId: string;
+  startMs: number;
+}): Promise<{ partnerUtterance: Utterance }> {
+  const found = await query<{ status: SessionStatus }>(
+    'SELECT status FROM learning_session WHERE id = $1 AND member_id = $2',
+    [input.sessionId, input.memberId],
+  );
+  const status = found.rows[0]?.status;
+  if (status === undefined) throw new AppError('NOT_FOUND');
+  if (status !== 'IN_PROGRESS') throw new AppError('SESSION_NOT_IN_PROGRESS');
   return {
-    learnerUtterance,
-    partnerUtterance,
-    learnerUtteranceCount: await countLearnerUtterances(input.sessionId),
+    partnerUtterance: await addPartnerReply({ ...input, greeting: true }),
   };
 }

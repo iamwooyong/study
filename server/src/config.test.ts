@@ -12,6 +12,7 @@ describe('loadConfig', () => {
     expect(loadConfig(base)).toEqual({
       databaseUrl: base.DATABASE_URL,
       anthropicApiKey: 'k',
+      googleTtsApiKey: null,
       claudeModel: 'claude-sonnet-5-5',
       port: 3000,
       cookieSecure: true,

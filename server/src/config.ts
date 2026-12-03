@@ -1,6 +1,8 @@
 export type Config = {
   databaseUrl: string;
   anthropicApiKey: string;
+  /** 없으면 /api/tts가 503을 주고, 앱은 기기 음성으로 재생한다 */
+  googleTtsApiKey: string | null;
   claudeModel: string;
   port: number;
   cookieSecure: boolean;
@@ -87,6 +89,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   return {
     databaseUrl,
     anthropicApiKey,
+    googleTtsApiKey: get('GOOGLE_TTS_API_KEY') ?? null,
     claudeModel: get('CLAUDE_MODEL') ?? DEFAULT_CLAUDE_MODEL,
     port,
     cookieSecure,

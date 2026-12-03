@@ -5,6 +5,7 @@ import { authRouter } from './features/auth/routes.ts';
 import { meRouter } from './features/me/routes.ts';
 import { sessionsRouter } from './features/sessions/routes.ts';
 import { themesRouter } from './features/themes/routes.ts';
+import { ttsRouter } from './features/tts/routes.ts';
 import { cors, csrfGuard } from './http/cors.ts';
 import { errorHandler, notFoundHandler } from './http/errors.ts';
 import { requestLog } from './http/request-log.ts';
@@ -26,6 +27,7 @@ app.use(adminRouter);
 app.use(themesRouter);
 app.use(meRouter);
 app.use(sessionsRouter);
+app.use(ttsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

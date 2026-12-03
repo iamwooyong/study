@@ -96,7 +96,7 @@ describe('BE-09 generatePartnerReply (FR-09, AC-09-2)', () => {
     expect(messages.at(-1)).toEqual({ role: 'user', content: 'u24' });
   });
 
-  it('LEARNER→user, PARTNER→assistant로 바꾸고, 20개로 자른 뒤 맨 앞 assistant는 버린다', async () => {
+  it('LEARNER→user, PARTNER→assistant로 바꾸고, 20개로 자른 뒤 맨 앞이 assistant면 통화 시작 표시를 붙인다', async () => {
     // 0:LEARNER, 1:PARTNER, ... → 최근 20개는 5(PARTNER)~24(LEARNER)
     const utterances = Array.from({ length: 25 }, (_, i) => ({
       speaker: (i % 2 === 0 ? 'LEARNER' : 'PARTNER') as Speaker,
@@ -104,13 +104,17 @@ describe('BE-09 generatePartnerReply (FR-09, AC-09-2)', () => {
     }));
     await generatePartnerReply(partnerInput(utterances));
     const { messages } = lastParams();
-    expect(messages).toHaveLength(19);
-    expect(messages[0]).toEqual({ role: 'user', content: 'u6' });
-    expect(messages[1]).toEqual({ role: 'assistant', content: 'u7' });
+    expect(messages).toHaveLength(21);
+    expect(messages[0]).toEqual({
+      role: 'user',
+      content: '(The learner started a voice call.)',
+    });
+    expect(messages[1]).toEqual({ role: 'assistant', content: 'u5' });
+    expect(messages[2]).toEqual({ role: 'user', content: 'u6' });
     expect(messages.at(-1)).toEqual({ role: 'user', content: 'u24' });
   });
 
-  it('맨 앞이 PARTNER인 짧은 대화도 assistant로 시작하지 않는다', async () => {
+  it('통화 시작 인사로 시작한 대화는 인사를 남기고 user로 시작한다', async () => {
     await generatePartnerReply(
       partnerInput([
         { speaker: 'PARTNER', text: 'Hello!' },
@@ -118,7 +122,20 @@ describe('BE-09 generatePartnerReply (FR-09, AC-09-2)', () => {
       ]),
     );
     expect(lastParams().messages).toEqual([
+      { role: 'user', content: '(The learner started a voice call.)' },
+      { role: 'assistant', content: 'Hello!' },
       { role: 'user', content: 'I like trains.' },
+    ]);
+  });
+
+  it('greeting이면 인사 요청을 마지막 user 메시지로 붙인다 (빈 대화도 user로 시작)', async () => {
+    await generatePartnerReply({ ...partnerInput([]), greeting: true });
+    expect(lastParams().messages).toEqual([
+      {
+        role: 'user',
+        content:
+          '(The learner just started a voice call. Greet them briefly and start the conversation about the topic with one easy question.)',
+      },
     ]);
   });
 
