@@ -151,14 +151,42 @@ export function unlockSpeech(): void {
   } catch {}
 }
 
-/** 학습 언어로 말할 수 있는 브라우저 음성 목록. 처음엔 비어 있을 수 있어 voiceschanged 때 다시 부른다. */
+// 기본 속도(1)는 대화로 듣기에 느려서 조금 올린다
+const SPEECH_RATE = 1.1;
+
+// macOS·iOS의 효과음(Novelty)·구형 합성(Eloquence) 음성. 로봇처럼 들려 대화 상대로 쓰지 않는다
+const ROBOTIC =
+  /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
+
+// 낮을수록 자연스럽다: 프리미엄 > 향상됨 > 온라인(Google 등) > 일반
+const quality = (v: SpeechSynthesisVoice) =>
+  /Premium|프리미엄/.test(v.name)
+    ? 0
+    : /Enhanced|향상/.test(v.name)
+      ? 1
+      : /Google|Natural|Online/.test(v.name)
+        ? 2
+        : 3;
+
+/**
+ * 학습 언어로 말할 수 있는 자연스러운 음성 목록(좋은 순). 로봇·효과음 음성은 뺀다.
+ * 처음엔 비어 있을 수 있어 voiceschanged 때 다시 부른다.
+ */
 export function listVoices(lang: SpeechLang): SpeechSynthesisVoice[] {
   if (typeof speechSynthesis === 'undefined') return [];
-  const prefix = LANG_TAG[lang].slice(0, 2);
-  return speechSynthesis.getVoices().filter((v) => v.lang.startsWith(prefix));
+  const tag = LANG_TAG[lang];
+  return speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.startsWith(tag.slice(0, 2)) && !ROBOTIC.test(v.name))
+    .sort(
+      (a, b) =>
+        quality(a) - quality(b) ||
+        Number(b.lang === tag) - Number(a.lang === tag) ||
+        a.name.localeCompare(b.name),
+    );
 }
 
-/** 재생이 끝나면 resolve. 진행 중인 발화는 취소하고 새로 재생한다. voiceURI가 없거나 못 찾으면 기본 음성. */
+/** 재생이 끝나면 resolve. 진행 중인 발화는 취소하고 새로 재생한다. voiceURI가 없거나 목록에 없으면 가장 자연스러운 음성. */
 export function speak(
   text: string,
   lang: SpeechLang,
@@ -177,10 +205,10 @@ export function speak(
         speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = LANG_TAG[lang];
-      const voice = voiceURI
-        ? speechSynthesis.getVoices().find((v) => v.voiceURI === voiceURI)
-        : undefined;
+      const voices = listVoices(lang);
+      const voice = voices.find((v) => v.voiceURI === voiceURI) ?? voices[0];
       if (voice) u.voice = voice;
+      u.rate = SPEECH_RATE;
       u.onend = () => resolve({ status: 'ok' });
       // cancel로 끊긴 이전 발화는 'canceled'/'interrupted' 오류로 끝나므로 실패로 보지 않는다.
       u.onerror = (e) =>

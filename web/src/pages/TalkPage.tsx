@@ -209,9 +209,13 @@ export function TalkPage() {
   const busy = phase === 'waiting' || phase === 'playing' || ending;
   const listening = phase === 'listening';
   const showReplyFailed = phase === 'failed';
+  // 예전에 고른 로봇 음성처럼 목록에서 빠진 값은 자동으로 보여 준다
+  const selectedVoice = voices.some((v) => v.voiceURI === voiceURI)
+    ? voiceURI
+    : '';
   const voiceOptions = [
     <option key="" value="">
-      기본
+      자동 (가장 자연스러운 목소리)
     </option>,
     ...voices.map((v) => (
       <option key={v.voiceURI} value={v.voiceURI}>
@@ -242,7 +246,7 @@ export function TalkPage() {
           <label className="talk-voice">
             상대 목소리
             <select
-              value={voiceURI}
+              value={selectedVoice}
               onChange={(e) => chooseVoice(e.target.value)}
             >
               {voiceOptions}
@@ -413,7 +417,7 @@ export function TalkPage() {
                 <select
                   className="call-select"
                   aria-label="상대 목소리"
-                  value={voiceURI}
+                  value={selectedVoice}
                   onChange={(e) => chooseVoice(e.target.value)}
                 >
                   {voiceOptions}
