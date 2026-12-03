@@ -55,10 +55,10 @@ export function NicknamePage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="bigbtn primary" disabled={busy}>
           {busy ? '저장 중…' : '저장'}
         </button>
-        <Link className="linkbtn" to="/">
+        <Link className="bigbtn" to="/">
           취소
         </Link>
       </form>

@@ -58,10 +58,10 @@ export function LoginPage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="bigbtn primary" disabled={busy}>
           {busy ? '로그인 중…' : '로그인'}
         </button>
-        <Link className="linkbtn" to="/signup">
+        <Link className="bigbtn" to="/signup">
           가입하기
         </Link>
       </form>

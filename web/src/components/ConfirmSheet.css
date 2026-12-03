@@ -10,7 +10,7 @@
   box-sizing: border-box;
   width: 100%;
   padding: 24px 16px;
-  border-radius: 16px 16px 0 0;
+  border-radius: 20px 20px 0 0;
   background: var(--surface);
 }
 .sheet h2 {
@@ -24,12 +24,10 @@
   margin-top: 16px;
 }
 .sheet-actions button {
-  min-height: 48px;
-  border: 2px solid var(--accent);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--accent);
-  cursor: pointer;
+  min-height: 56px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 600;
 }
 .sheet-actions .sheet-primary {
   background: var(--accent);
@@ -42,7 +40,7 @@
   }
   .sheet {
     width: 400px;
-    border-radius: 12px;
+    border-radius: 20px;
   }
   .sheet-actions {
     flex-direction: row-reverse;

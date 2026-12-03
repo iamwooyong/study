@@ -61,7 +61,7 @@ export function SignupPage() {
       <>
         <h1>가입 신청 완료</h1>
         <p role="status">관리자 승인 후 로그인할 수 있어요.</p>
-        <Link className="linkbtn" to="/login">
+        <Link className="bigbtn" to="/login">
           로그인 화면으로
         </Link>
       </>
@@ -129,10 +129,14 @@ export function SignupPage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy || !agreed}>
+        <button
+          type="submit"
+          className="bigbtn primary"
+          disabled={busy || !agreed}
+        >
           {busy ? '가입 중…' : '가입 신청'}
         </button>
-        <Link className="linkbtn" to="/login">
+        <Link className="bigbtn" to="/login">
           이미 계정이 있어요
         </Link>
       </form>

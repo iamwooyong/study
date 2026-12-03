@@ -69,6 +69,7 @@ export function AdminMembersPage() {
               <div className="pending-actions">
                 <button
                   type="button"
+                  className="primary"
                   disabled={busyId !== null}
                   aria-label={`${m.nickname} 승인`}
                   onClick={() => void act(m, approveMember)}

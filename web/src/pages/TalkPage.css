@@ -8,7 +8,7 @@
   top: 0;
   z-index: 1;
   padding: 8px 0;
-  background: var(--surface);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .talk-info p {
@@ -52,7 +52,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  background: var(--surface-2);
+  background: var(--surface);
 }
 .bubble.bot.playing {
   outline: 3px solid var(--accent);
@@ -94,7 +94,9 @@
 .talk-mic {
   min-height: 56px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 600;
   background: var(--accent);
   color: var(--on-accent);
   cursor: pointer;
@@ -117,14 +119,19 @@
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  padding: 0 12px;
-  font-size: 16px;
+  min-height: 56px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 17px;
 }
 .talk-text button,
 .talk-end {
   min-width: 48px;
+  min-height: 56px;
   padding: 0 16px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 600;
   cursor: pointer;
 }
 .talk-ending {
@@ -160,7 +167,7 @@
     position: static;
     padding: 16px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 16px;
   }
   .talk-meta {
     flex-direction: column;
@@ -192,7 +199,9 @@
 .talk-call-start {
   min-height: 56px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 600;
   background: var(--ok);
   color: var(--on-accent);
   cursor: pointer;
@@ -212,7 +221,8 @@
 .talk-voice select {
   min-width: 0;
   max-width: 100%;
-  min-height: 40px;
+  min-height: 48px;
+  padding: 0 10px;
 }
 /* 통화 화면: iOS 통화 화면처럼 화면 전체를 덮는다 */
 .call {

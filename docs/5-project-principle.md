@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.10 |
+| 버전 | v0.11 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.5), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.4) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.5), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.5) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -25,6 +25,7 @@
 | v0.8 | 2026-12-03 | 문서 간 정합성 검토 반영: DQ-03 권장안 표기, DA-10(로그인 순서)·DA-11(테마 목록) 기록, DA-01·DQ-02·DQ-07 문구 정리, API 16개·도메인 테이블 7개, 마이그레이션 예시, 테스트 파일명·트리(`rules.test.ts`, `cors.test.ts`), 도메인 장 참조 명확화, ID 체계 목록, 기반 문서 버전 갱신 |
 | v0.9 | 2026-12-03 | 미결 결정: DQ-02(scrypt), DQ-03(종료 API 멱등 + 도장 결과 응답), DQ-04(404), DQ-05(Claude 호출 API를 NFR-02에서 제외). DA-02·DA-03·DA-10의 PRD 반영 표시, 기반 문서 버전 갱신 |
 | v0.10 | 2026-12-03 | API 명세(`docs/swagger.json`)와 정합성 맞춤: 3.4에 오류 코드 목록 추가, 5.6 상태 목록에 502(Claude 응답 실패) 추가, 5.10·6.2의 오류 본문 표기를 3.7 형식과 일치, 기반 문서 버전 갱신 |
+| v0.11 | 2026-12-03 | 스타일 규칙 추가: 색상은 `styles.css` 테마 변수(라이트/다크)로만, 버튼 규격은 와이어프레임 1.1 (2.5), 기반 문서 와이어프레임 버전 갱신 |
 
 **작성 원칙**
 
@@ -172,7 +173,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | 린트/포맷 | **Biome** (린트 + 포맷 하나) | ESLint + Prettier + 플러그인 조합보다 의존성·설정 파일이 적다. |
 | 프론트 빌드 | **Vite + React 18** (18.x 고정, PRD 9.4) | 개발 서버 프록시(`/api`)와 정적 빌드가 기본 제공된다. `package.json`에 `react`·`react-dom`을 `^18`로 고정하고 19 전용 API(`use`, Actions, `ref` prop 등)는 쓰지 않는다. 새 라이브러리는 React 18 지원을 확인하고 추가한다(2.4). |
 | 라우팅 | **React Router** | 화면 8개(로그인, 가입, 홈, 닉네임, 학습 설정, 음성 대화, 리포트, 승인 대기 목록). 직접 구현할 이유가 없는 유일한 프론트 의존성. |
-| 스타일 | **일반 CSS 파일 하나 + 필요 시 CSS Modules(Vite 내장)** | 와이어프레임 1장의 분기점 1개(`768px`)만 쓴다. UI 라이브러리 불필요(PRD 11장 일정 원칙). |
+| 스타일 | **일반 CSS 파일 하나 + 필요 시 CSS Modules(Vite 내장)** | 와이어프레임 1장의 분기점 1개(`768px`)만 쓴다. UI 라이브러리 불필요(PRD 11장 일정 원칙). 색상은 `styles.css`의 테마 색상 변수(라이트/다크)로만 정하고, 버튼 규격은 와이어프레임 1.1을 따른다. |
 | 로컬 DB | **Docker Compose로 PostgreSQL 1개** (개발·테스트 DB 분리) | 동시성 테스트는 실제 PostgreSQL 제약이 필요하다(4.4). 메모리 DB 대체품은 부분 인덱스 동작이 다를 수 있다. |
 | 부하 테스트 | **k6** (npm 의존성 아님, 바이너리) | KPI-01, KPI-02에 PRD가 명시. |
 
