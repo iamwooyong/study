@@ -168,7 +168,7 @@ flowchart LR
 **완료 조건**
 - [x] `docker compose up db` 후 개발 DB와 `study_test`에 각각 접속된다. (2026-12-03: Docker 미사용 PC라 Homebrew PostgreSQL 15로 대체 확인. docker-compose.yml은 미실행)
 - [x] `server/.env`, `web/.env`를 만들어도 `git status`에 나타나지 않는다.
-- [ ] BE-01·FE-01이 끝난 뒤 루트에서 `npm run check`가 오류 없이 끝난다. (2026-12-03: server 부분 통과, web은 FE-01 후 재확인)
+- [x] BE-01·FE-01이 끝난 뒤 루트에서 `npm run check`가 오류 없이 끝난다. (2026-12-03: FE-01 후 web 포함 통과)
 
 #### OPS-02 Vercel·Neon·도메인 구성과 빈 앱 배포 확인
 
@@ -326,9 +326,9 @@ flowchart LR
   - **PRESET 테마**: 문서 예시(여행, 축구, 음식, 학교)를 넣는다. 같은 이름의 `PRESET`이 이미 있으면 넣지 않는다.
 
 **완료 조건**
-- [ ] 두 번 실행해도 관리자는 1명, PRESET 테마는 이름별로 1개다 (멱등).
-- [ ] 시드 관리자로 `POST /api/auth/login`이 성공한다 (AC-14-1, SC-02 0단계).
-- [ ] `ADMIN_LOGIN_ID`나 `ADMIN_PASSWORD`가 없으면 아무것도 만들지 않고 실패한다.
+- [x] 두 번 실행해도 관리자는 1명, PRESET 테마는 이름별로 1개다 (멱등).
+- [x] 시드 관리자로 `POST /api/auth/login`이 성공한다 (AC-14-1, SC-02 0단계).
+- [x] `ADMIN_LOGIN_ID`나 `ADMIN_PASSWORD`가 없으면 아무것도 만들지 않고 실패한다.
 
 ---
 
@@ -648,7 +648,7 @@ flowchart LR
   - BR-14: BE-07
   - BR-16: BE-03, BE-14
   - BR-17: BE-03, BE-07
-- [ ] BR 18개와 P0 AC 전부에 테스트(또는 OPS-05 수동 항목)가 1개 이상 대응한다 (원칙 4.1 완료 기준). (2026-12-03: BR 18/18, P0 AC 54개 중 자동 50·OPS-05 수동 3(AC-01-5, AC-10-5, AC-13-1). AC-14-1은 DB-03 완료 후 확인)
+- [x] BR 18개와 P0 AC 전부에 테스트(또는 OPS-05 수동 항목)가 1개 이상 대응한다 (원칙 4.1 완료 기준). (2026-12-03: BR 18/18, P0 AC 54개 중 자동 51(AC-14-1은 DB-03 seed.test.ts)·OPS-05 수동 3(AC-01-5, AC-10-5, AC-13-1))
 - [x] 루트 `npm run check`가 통과한다.
 
 #### BE-16 대화 상대 응답 지연 로깅 (FR-15) — P1, 여유 시
@@ -685,9 +685,9 @@ flowchart LR
 - **배포 파일**: `web/vercel.json`(모든 경로를 `/index.html`로 보내는 rewrites), `web/.env.example`.
 
 **완료 조건**
-- [ ] 로컬 Vite 개발 서버에서 빈 화면이 뜨고, `vite build`가 성공한다.
-- [ ] 설치된 `react` 버전이 18.x다.
-- [ ] `import.meta.env`는 `src/config.ts`에서만 읽는다.
+- [x] 로컬 Vite 개발 서버에서 빈 화면이 뜨고, `vite build`가 성공한다.
+- [x] 설치된 `react` 버전이 18.x다.
+- [x] `import.meta.env`는 `src/config.ts`에서만 읽는다.
 
 #### FE-02 API 통로·로그인 컨텍스트·라우트 가드
 

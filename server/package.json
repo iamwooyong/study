@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
-    "migrate:test": "DATABASE_URL_UNPOOLED=postgres://postgres@localhost:5432/study_test node scripts/migrate.ts"
+    "migrate:test": "DATABASE_URL_UNPOOLED=postgres://postgres@localhost:5432/study_test node scripts/migrate.ts",
+    "seed": "node --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

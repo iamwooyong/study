@@ -1,0 +1,24 @@
+body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.content {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+button {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+/* 분기점은 768px 하나만 쓴다 */
+@media (min-width: 768px) {
+  .content {
+    padding: 0 24px;
+  }
+}
