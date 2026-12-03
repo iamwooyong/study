@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "스터디 앱 API",
-    "version": "0.2.0",
-    "description": "영어·일본어 음성 대화 학습 앱의 백엔드 REST API.\n\n기반 문서: 도메인 DOC-DOMAIN-01 v0.6, PRD DOC-PRD-01 v0.8 (7장, 9.3, 10장), 사용자 시나리오 DOC-SCENARIO-01 v0.5 (SC-18), 와이어프레임 DOC-WIREFRAME-01 v0.4, 원칙 DOC-PRINCIPLE-01 v0.10 (3장, 5.3~5.6, 5.10), ERD DOC-ERD-01 v0.1, schema.sql, WBS DOC-PLAN-01 v0.2 BE·FE Task.\n\n인증: 로그인 시 발급하는 HttpOnly 쿠키 sid(DB 세션, 14일). 프론트는 credentials: 'include'로 호출한다. 권한: 로그인 없음 401, 역할 불일치 403, 타인 리소스 404(DQ-04). 시각은 ISO 8601 UTC, 기준 날짜는 KST 'YYYY-MM-DD'.\n\n(가정) 표시는 문서에 형태가 없어 이 명세에서 정한 것이다. 주요 가정:\n- 응답 본문은 봉투 없이 리소스 객체를 그대로 주고, 목록은 {\"members\": [...]}, {\"themes\": [...]}처럼 이름 있는 배열로 감싼다.\n- id(bigint)는 10진 문자열로 직렬화한다(pg 기본 동작, 변환 코드 없음).\n- 오류 code 값과 HTTP 상태는 원칙 3.4 오류 코드 목록·5.6과 같다(ErrorCode 참고). 코드 이름은 이 명세에서 정했다(가정).\n- 모든 POST/PATCH는 Origin이 허용 출처가 아니면 403 ORIGIN_NOT_ALLOWED, Content-Type이 application/json이 아니면 400(원칙 5.10). 본문 최대 16kb(원칙 5.5).\n- 버전 관리: 경로에 버전을 넣지 않는다(PRD 9.3 경로 유지). 필드·오류 코드 추가만 하위 호환 변경으로 허용한다.\n- Rate limiting 없음(DQ-06 열림). 캐시: 모든 응답은 개인화되어 있어 캐시하지 않는다."
+    "version": "0.4.1",
+    "description": "영어·일본어 음성 대화 학습 앱의 백엔드 REST API.\n\n기반 문서: 도메인 DOC-DOMAIN-01 v0.7, PRD DOC-PRD-01 v0.9 (7장, 9.3, 10장), 사용자 시나리오 DOC-SCENARIO-01 v0.6 (SC-18), 와이어프레임 DOC-WIREFRAME-01 v0.7, 원칙 DOC-PRINCIPLE-01 v0.14 (3장, 5.3~5.6, 5.10), ERD DOC-ERD-01 v0.2, schema.sql, WBS DOC-PLAN-01 v0.7 BE·FE Task.\n\n인증: 로그인 시 발급하는 HttpOnly 쿠키 sid(DB 세션, 14일). 프론트는 credentials: 'include'로 호출한다. 권한: 로그인 없음 401, 역할 불일치 403, 타인 리소스 404(DQ-04). 시각은 ISO 8601 UTC, 기준 날짜는 KST 'YYYY-MM-DD'.\n\n(가정) 표시는 문서에 형태가 없어 이 명세에서 정한 것이다. 주요 가정:\n- 응답 본문은 봉투 없이 리소스 객체를 그대로 주고, 목록은 {\"members\": [...]}, {\"themes\": [...]}처럼 이름 있는 배열로 감싼다.\n- id(bigint)는 10진 문자열로 직렬화한다(pg 기본 동작, 변환 코드 없음).\n- 오류 code 값과 HTTP 상태는 원칙 3.4 오류 코드 목록·5.6과 같다(ErrorCode 참고). 코드 이름은 이 명세에서 정했다(가정).\n- 모든 POST/PATCH는 Origin이 허용 출처가 아니면 403 ORIGIN_NOT_ALLOWED, Content-Type이 application/json이 아니면 400(원칙 5.10). 본문 최대 16kb(원칙 5.5). 넘으면 413, JSON 파싱 실패는 400이며 둘 다 code VALIDATION_ERROR.\n- 버전 관리: 경로에 버전을 넣지 않는다(PRD 9.3 경로 유지). 필드·오류 코드 추가만 하위 호환 변경으로 허용한다.\n- Rate limiting 없음(DQ-06 열림). 캐시: 모든 응답은 개인화되어 있어 캐시하지 않는다."
   },
   "servers": [
     {
@@ -45,6 +45,10 @@
     {
       "name": "ops",
       "description": "운영"
+    },
+    {
+      "name": "tts",
+      "description": "고품질 음성 합성"
     }
   ],
   "security": [
@@ -720,7 +724,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "본인 세션이지만 COMPLETED (BR-13, AC-09-3). 발화는 저장되지 않는다",
+            "description": "본인 세션이지만 COMPLETED (BR-13, AC-09-3). 발화는 저장되지 않는다. 대화 상대 응답을 기다리는 사이 세션이 종료된 경우도 409이며, 이때 LEARNER 발화는 저장된 상태로 남는다",
             "content": {
               "application/json": {
                 "schema": {
@@ -737,6 +741,88 @@
           },
           "502": {
             "description": "대화 상대 응답 생성 실패(Claude 오류·타임아웃). 방금 LEARNER 발화는 저장된 상태로 남는다(AC-09-5, DA-05). 화면의 발화 수(n / 5)는 1 올리거나 GET /api/sessions/current로 다시 읽는다. 원칙 5.6",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PARTNER_REPLY_FAILED",
+                    "message": "응답을 받지 못했어요. 다시 말해 주세요."
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/sessions/{id}/greeting": {
+      "post": {
+        "operationId": "createGreeting",
+        "tags": [
+          "sessions"
+        ],
+        "summary": "통화 시작: 대화 상대가 먼저 인사 (LEARNER)",
+        "description": "Claude가 세션 언어·난이도·테마에 맞는 짧은 인사와 첫 질문을 만들어 PARTNER 발화로 저장한다. LEARNER 발화가 아니므로 도장 인정 발화 수에 들어가지 않는다. Claude 실패는 502 PARTNER_REPLY_FAILED이며 아무것도 저장하지 않는다. 클라이언트는 실패해도 듣기부터 시작한다. 관련: W-04(결정), G-04, FR-09, BE-18, FE-11",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdPath"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "인사 생성·저장됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GreetingResponse"
+                },
+                "example": {
+                  "partnerUtterance": {
+                    "id": "42",
+                    "speaker": "PARTNER",
+                    "text": "Hi! Do you like to travel?",
+                    "spokenAt": "2026-12-04T01:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "본인 세션이지만 COMPLETED. 인사를 기다리는 사이 세션이 종료된 경우도 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_NOT_IN_PROGRESS",
+                    "message": "이미 끝난 학습이에요."
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "인사 생성 실패(Claude 오류·타임아웃). 저장된 것 없음",
             "content": {
               "application/json": {
                 "schema": {
@@ -869,6 +955,87 @@
         }
       }
     },
+    "/api/tts": {
+      "post": {
+        "operationId": "synthesizeSpeech",
+        "tags": [
+          "tts"
+        ],
+        "summary": "대화 상대 응답을 고품질 음성으로 합성 (LEARNER)",
+        "description": "서버가 Google Cloud Text-to-Speech(Chirp 3 HD)를 호출해 MP3를 돌려준다(타임아웃 10초). 키는 서버 환경변수 GOOGLE_TTS_API_KEY에만 둔다. 합성 결과는 저장하지 않는다(NF-02). 503·502면 클라이언트는 기기 음성(Web Speech API)으로 재생한다. 관련: FR-09, AC-09-2, FE-11, BE-17, FE-13",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TtsRequest"
+              },
+              "example": {
+                "text": "Japan is lovely! What will you eat there?",
+                "language": "EN",
+                "voice": "Aoede"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "합성됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TtsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "502": {
+            "description": "Google 호출 실패·타임아웃",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "TTS_FAILED",
+                    "message": "음성을 만들지 못했어요."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서버에 GOOGLE_TTS_API_KEY가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "TTS_UNAVAILABLE",
+                    "message": "고품질 음성을 쓸 수 없어요."
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "getHealth",
@@ -913,7 +1080,7 @@
         "name": "id",
         "in": "path",
         "required": true,
-        "description": "리소스 id (bigint, 10진 문자열)",
+        "description": "리소스 id (bigint, 10진 문자열). 1~18자리 숫자가 아니면 404 NOT_FOUND",
         "schema": {
           "$ref": "#/components/schemas/Id"
         }
@@ -1017,18 +1184,20 @@
         "description": "오류 코드 (UPPER_SNAKE, 원칙 3.4). 값 목록은 원칙 3.4 오류 코드 목록과 같다. 클라이언트는 목록에 없는 코드도 처리할 수 있어야 한다(코드 추가는 하위 호환 변경).",
         "enum": [
           "VALIDATION_ERROR",
-          "LOGIN_ID_TAKEN",
           "INVALID_CREDENTIALS",
+          "UNAUTHENTICATED",
           "MEMBER_PENDING",
           "MEMBER_REJECTED",
-          "UNAUTHENTICATED",
           "FORBIDDEN",
           "ORIGIN_NOT_ALLOWED",
           "NOT_FOUND",
+          "LOGIN_ID_TAKEN",
           "MEMBER_NOT_PENDING",
           "SESSION_ALREADY_IN_PROGRESS",
           "SESSION_NOT_IN_PROGRESS",
           "PARTNER_REPLY_FAILED",
+          "TTS_FAILED",
+          "TTS_UNAVAILABLE",
           "INTERNAL_ERROR"
         ]
       },
@@ -1422,7 +1591,7 @@
             "minLength": 1,
             "maxLength": 500,
             "pattern": "\\S",
-            "description": "브라우저 STT(또는 FR-16 텍스트 입력) 결과 텍스트. 공백만이면 거부, 1~500자(AC-09-1, DA-03). 오디오는 받지 않는다(NF-02)"
+            "description": "브라우저 STT(또는 FR-16 텍스트 입력) 결과 텍스트. 공백만이면 거부. 서버는 앞뒤 공백을 제거한 값을 저장하며, 길이는 제거 후 1~500자(코드 포인트 기준, AC-09-1, DA-03). 문자열이 아니면 400. 오디오는 받지 않는다(NF-02)"
           }
         }
       },
@@ -1568,6 +1737,59 @@
         "pattern": "^\\s*\\S(?:.{0,10}\\S)?\\s*$",
         "description": "닉네임 입력. 앞뒤 공백 제거 후 1~12자(BR-16, AC-01-2, AC-05-2)를 pattern으로 표현했다. 서버는 trim한 값을 저장한다(AC-05-3). 중복 허용(PA-10)",
         "example": " 하윤 "
+      },
+      "TtsRequest": {
+        "type": "object",
+        "required": [
+          "text",
+          "language",
+          "voice"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "읽을 문장(대화 상대 응답). 공백만 있으면 400"
+          },
+          "language": {
+            "$ref": "#/components/schemas/TargetLanguage"
+          },
+          "voice": {
+            "type": "string",
+            "enum": [
+              "Aoede",
+              "Kore",
+              "Puck",
+              "Charon"
+            ],
+            "description": "Google Chirp 3 HD 목소리. 여성 Aoede·Kore, 남성 Puck·Charon"
+          }
+        }
+      },
+      "TtsResponse": {
+        "type": "object",
+        "required": [
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "byte",
+            "description": "MP3 오디오(base64)"
+          }
+        }
+      },
+      "GreetingResponse": {
+        "type": "object",
+        "required": [
+          "partnerUtterance"
+        ],
+        "properties": {
+          "partnerUtterance": {
+            "$ref": "#/components/schemas/Utterance"
+          }
+        }
       }
     },
     "responses": {

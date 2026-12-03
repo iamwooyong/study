@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.11 |
+| 버전 | v0.14 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6), `docs/2-PRD.md` (DOC-PRD-01 v0.8), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.5), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.5) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7), `docs/2-PRD.md` (DOC-PRD-01 v0.9), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.6), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.7) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -26,6 +26,9 @@
 | v0.9 | 2026-12-03 | 미결 결정: DQ-02(scrypt), DQ-03(종료 API 멱등 + 도장 결과 응답), DQ-04(404), DQ-05(Claude 호출 API를 NFR-02에서 제외). DA-02·DA-03·DA-10의 PRD 반영 표시, 기반 문서 버전 갱신 |
 | v0.10 | 2026-12-03 | API 명세(`docs/swagger.json`)와 정합성 맞춤: 3.4에 오류 코드 목록 추가, 5.6 상태 목록에 502(Claude 응답 실패) 추가, 5.10·6.2의 오류 본문 표기를 3.7 형식과 일치, 기반 문서 버전 갱신 |
 | v0.11 | 2026-12-03 | 스타일 규칙 추가: 색상은 `styles.css` 테마 변수(라이트/다크)로만, 버튼 규격은 와이어프레임 1.1 (2.5), 기반 문서 와이어프레임 버전 갱신 |
+| v0.12 | 2026-12-03 | 고품질 음성(Google Cloud TTS) 추가: `POST /api/tts`(API 17개), 오류 코드 `TTS_FAILED`(502)·`TTS_UNAVAILABLE`(503)(3.4, 5.6), 환경변수 `GOOGLE_TTS_API_KEY`(선택, 서버 전용) |
+| v0.13 | 2026-12-04 | 통화 시작 인사 API `POST /api/sessions/:id/greeting` 추가(API 18개, W-04 결정). Claude 입력이 상대 발화로 시작하면 버리지 않고 통화 시작 표시를 앞에 붙인다 |
+| v0.14 | 2026-12-04 | 현재 코드와 맞춤: Google TTS 격리(`features/tts/service.ts`, `fetch`)·`speech.ts` 공개 함수·iOS 제약(2.1, 2.3), 통화 시작 인사 순서(2.3), 스타일·테마·`localStorage`(2.5), 개발 의존성(2.5), 페이지 이름(3.3), 프론트 단위 테스트·TTS 모킹(4.1, 4.5), 로컬 휴대폰 테스트(5.9), 6장 디렉토리 트리(실제 파일명, `features/tts`, 테스트 파일, `docker/`, 미작성 k6 스크립트 제거) |
 
 **작성 원칙**
 
@@ -43,7 +46,7 @@
 | 2 | **도메인 용어를 코드·DB·API에 그대로 쓴다.** 도메인 3장 유비쿼터스 언어의 영문 식별자와 enum 값을 바꾸지 않는다(3장). | 문서 ↔ 코드 ↔ 테스트를 ID로 추적한다(도메인 10장 추적 매트릭스). |
 | 3 | **정합성은 DB 제약이 최종 보장한다.** 애플리케이션 검사는 사용자 메시지용이고, 동시 요청에서의 정합성은 제약이 책임진다. | NFR-04, AC-08-3, AC-12-2. 동시 5명(NFR-01)이라도 같은 회원의 이중 클릭은 생긴다. |
 | 4 | **서버를 신뢰 경계로 둔다.** 권한·소유권·입력 검증은 서버에서 한다. 프론트 검증은 편의일 뿐이다. | NFR-06, NFR-08, SC-18(모두 API 직접 호출로 검증). |
-| 5 | **외부 시스템(Claude API, 브라우저 음성 API)은 한 파일 뒤에 가둔다.** 나머지 코드는 그 파일의 함수만 부른다. | 모킹(SC-15, SC-16), 실패 처리(AC-09-5, AC-10-4), 교체 비용 최소화. |
+| 5 | **외부 시스템(Claude API, Google Cloud TTS, 브라우저 음성 API)은 한 파일 뒤에 가둔다.** 나머지 코드는 그 파일의 함수만 부른다. | 모킹(SC-15, SC-16), 실패 처리(AC-09-5, AC-10-4), 교체 비용 최소화. |
 | 6 | **시간은 코드에서 정하고, 저장은 UTC, 날짜 계산은 KST.** 도메인 시각(종료 일시, 기준 날짜)을 DB `now()`로 정하지 않는다. | NFR-12, A-12, SA-06(테스트에서 시각 고정). |
 | 7 | **서버는 무상태다.** 메모리에 로그인·세션 상태를 두지 않는다. | NFR-05. 재시작·재배포해도 진행 중 세션이 유지된다(RK-05 재진입). |
 | 8 | **개인정보는 최소 수집·최소 기록.** 음성 원본은 서버로 오지 않고, 로그에 발화 텍스트·비밀번호를 남기지 않는다. | NF-01, NF-02, NFR-09 (아동 사용자 포함). |
@@ -55,14 +58,14 @@
 | 피하는 것 | 이유 | 도입 기준 (나중에 필요해지면) |
 |---|---|---|
 | 마이크로서비스, 별도 워커/큐 | 동시 5명(PA-05)에 배포 단위만 늘어난다. | 교정 생성 등 긴 작업이 요청 타임아웃을 넘기거나 동시 사용자가 수십 명 이상일 때 큐 도입 |
-| 클린 아키텍처 풀 레이어(엔티티/유스케이스/어댑터/프레젠터) | 도메인 테이블 7개·API 16개 규모에서 파일만 4배가 된다. | 같은 도메인 로직을 HTTP 외 진입점(배치, 메시지)에서도 써야 할 때 |
+| 클린 아키텍처 풀 레이어(엔티티/유스케이스/어댑터/프레젠터) | 도메인 테이블 7개·API 18개 규모에서 파일만 4배가 된다. | 같은 도메인 로직을 HTTP 외 진입점(배치, 메시지)에서도 써야 할 때 |
 | DI 컨테이너 | 교체할 구현이 Claude 클라이언트 하나뿐이고, 테스트는 모듈 모킹으로 충분하다. | 같은 인터페이스의 실제 구현이 2개 이상 공존할 때 |
 | 리포지토리 인터페이스 / 테이블마다 리포지토리 클래스 | DB를 바꿀 계획이 없고, SQL은 서비스 함수 안에 있어야 읽기 쉽다. | 같은 쿼리를 3곳 이상에서 쓰면 그 쿼리만 함수로 뽑는다 |
 | ORM | 부분 유니크 인덱스·`ON CONFLICT`·KST 변환은 어차피 SQL로 쓴다(2.5). | 테이블이 수십 개로 늘고 단순 CRUD가 대부분일 때 |
 | 전역 상태관리 라이브러리(Redux, Zustand 등) | 화면 간 공유 상태는 "로그인한 회원" 하나뿐이다. | 3개 이상 화면이 같은 서버 데이터를 수정·공유할 때 TanStack Query 먼저 검토 |
 | Redis 캐시 | DB 부하가 없는 규모(NFR-02 p95 500ms는 인덱스로 충분). | 측정한 p95가 목표를 넘고 원인이 반복 조회일 때 |
 | 공용 패키지(`packages/shared`) | enum 상수 몇 줄을 공유하려고 빌드·모듈 해석 설정이 늘어난다(6.1). | 프론트·백엔드가 공유할 로직(검증 등)이 100줄을 넘을 때 |
-| GraphQL, OpenAPI 코드 생성 | API 16개(PRD 9.3 표 14행)를 손으로 쓰는 편이 빠르다. | 외부 클라이언트가 생기거나 API가 30개를 넘을 때 |
+| GraphQL, OpenAPI 코드 생성 | API 18개(PRD 9.3 표 14행 + 고품질 음성·통화 시작 인사 2개)를 손으로 쓰는 편이 빠르다. | 외부 클라이언트가 생기거나 API가 30개를 넘을 때 |
 
 ---
 
@@ -72,7 +75,8 @@
 
 ```
 [web]  pages ─→ api.ts ─────HTTP────→ [server]  routes ─→ services ─→ db.ts (pg)
-         └───→ speech.ts (Web Speech API)              │       ├──→ claude/ (Anthropic SDK)
+         └───→ speech.ts (Web Speech API, Web Audio)  │       ├──→ claude/ (Anthropic SDK)
+                  └──→ api.ts (고품질 음성 /api/tts)    │       ├──→ features/tts/service.ts (fetch → Google Cloud TTS)
                                                         └───────┴──→ domain/ (순수 함수, 의존 없음)
 ```
 
@@ -97,7 +101,7 @@
 **Claude API (`server/src/claude/`)**
 
 - SDK를 import하는 파일은 `claude/client.ts` 하나뿐이다. 공개 함수는 두 개다.
-  - `generatePartnerReply({ targetLanguage, difficultyLevel, themeName, recentUtterances })` → `string` (FR-09, AC-06-4)
+  - `generatePartnerReply({ targetLanguage, difficultyLevel, themeName, recentUtterances, greeting? })` → `string` (FR-09, AC-06-4). `greeting: true`면 마지막 user 메시지로 통화 시작 지시를 붙여 인사를 만든다
   - `generateCorrections({ targetLanguage, difficultyLevel, learnerUtterances })` → `{ utteranceId, originalText, correctedText }[]` (FR-10)
 - 모델 ID는 환경변수 `CLAUDE_MODEL`(기본 `claude-sonnet-5-5`, PA-08)로 둔다. 코드에 하드코딩하지 않는다.
 - 요청마다 타임아웃(예: 20초)·`max_tokens` 상한을 둔다. 대화 맥락은 최근 N개 발화만 보낸다(RK-03, DA-04).
@@ -107,9 +111,16 @@
 | 유스케이스 | 순서 | 근거 |
 |---|---|---|
 | 발화 (FR-09) | (1) `LEARNER` 발화 INSERT(세션 `IN_PROGRESS`·소유권 조건) 커밋 → (2) Claude 호출 → (3) `PARTNER` 발화 INSERT(다시 `IN_PROGRESS` 조건). (2) 실패 시 (1)은 남고 오류 응답 | AC-09-5, BR-13, G-06 |
+| 통화 시작 인사 (`POST /api/sessions/:id/greeting`) | (1) 본인 세션·`IN_PROGRESS` 확인(아니면 404/409) → (2) Claude 호출(`greeting: true`) → (3) `PARTNER` 발화 INSERT(`IN_PROGRESS` 조건). (2) 실패 시 `PARTNER_REPLY_FAILED`, 앱은 듣기부터 이어 간다 | W-04, AC-09-5 |
 | 종료 (FR-10, FR-12) | (1) 트랜잭션: 세션 `COMPLETED`·`ended_at` 갱신, 리포트 INSERT, 인정 세션이면 도장 `INSERT ... ON CONFLICT DO NOTHING` → (2) Claude로 교정 생성 → (3) 교정 INSERT. (2)(3) 실패 시 교정 0건 리포트로 남고 로그만 기록 | BR-08, BR-10, AC-10-4, PRD 9.2 |
 
 - 종료 API 재호출 시 이미 `COMPLETED`면 기존 리포트를 그대로 돌려준다(멱등, DQ-03 결정, PRD AC-10-6). 응답에는 리포트와 도장 결과·오늘 도장 여부·연속 학습일을 담는다(PRD AC-10-7).
+
+**Google Cloud Text-to-Speech (`server/src/features/tts/service.ts`)**
+
+- Google 호출은 이 파일의 `synthesize({ text, language, voice })` 하나뿐이다. SDK 없이 `fetch`로 REST(`text:synthesize`)를 부르고, 키는 `x-goog-api-key` 헤더로 보낸다(새 의존성 없음, 2.4).
+- 목소리는 Chirp 3 HD 4개(`Aoede`, `Kore`, `Puck`, `Charon`)만 허용하고, 언어는 `EN` → `en-US`, `JA` → `ja-JP`로 바꾼다. 결과는 MP3 base64로 응답하며 서버에 저장하지 않는다(NF-02).
+- 타임아웃 10초. 키가 없으면 Google을 부르지 않고 `TTS_UNAVAILABLE`(503), Google 오류·연결 실패는 `TTS_FAILED`(502). Google 응답 본문은 오류에 넣지 않는다(키 노출 방지).
 
 **PostgreSQL (`server/src/db.ts`)**
 
@@ -143,8 +154,10 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 
 **브라우저 음성 (`web/src/speech.ts`)**
 
-- Web Speech API(`SpeechRecognition`, `speechSynthesis`)는 이 파일에서만 접근한다. 공개 함수: `isSpeechSupported()`, `listen({ lang, onInterim })`, `speak(text, lang)`.
+- Web Speech API(`SpeechRecognition`, `speechSynthesis`)와 고품질 음성 재생(Web Audio `AudioContext`)은 이 파일에서만 접근한다. 공개 함수: `isSpeechSupported()`, `listen({ lang, onInterim })`(→ `result`·`stop()`·`abort()`), `speak(text, lang, voiceURI?)`, `stopSpeaking()`, `unlockSpeech()`(탭 핸들러에서 재생 허용), `listVoices(lang)`, 상수 `CLOUD_VOICES`·`CLOUD_SUPPORTED`.
 - 언어 매핑(`EN` → `en-US`, `JA` → `ja-JP`)도 여기서 한다. 미지원·권한 거부는 예외 대신 상태 값으로 돌려준다(SC-17, W-01).
+- `speak`는 Google 목소리(기본값)면 `api.ts`의 `/api/tts`로 합성해 재생하고, 실패하면 기기 음성으로 대체한다. 503을 한 번 받으면 그 화면에서는 다시 요청하지 않는다. 기기 음성은 로봇·효과음 음성을 빼고 자연스러운 순으로 고르며 속도 1.1로 재생한다.
+- **iOS에서는 Google 목소리를 쓰지 않는다**(`CLOUD_SUPPORTED = false`). iOS Safari는 페이지가 오디오를 재생한 뒤 다음 음성 인식에 마이크 소리를 넣어 주지 않기 때문이다.
 
 ### 2.4 의존성 추가 기준
 
@@ -169,11 +182,13 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | 인증 | **DB 세션 + HttpOnly 쿠키** (`auth_session` 테이블, 무작위 토큰의 SHA-256 해시 저장) | 로그아웃 즉시 무효화, 회원 상태 확인이 쉽다. JWT 서명·갱신 로직과 라이브러리가 필요 없다. NFR-05의 "DB 세션" 선택지. FE·BE 분리 배포이므로 CORS·쿠키 규칙은 5.10을 따른다. |
 | 비밀번호 해시 | **Node `crypto.scrypt`** (솔트 16바이트, `timingSafeEqual` 비교) | 표준 라이브러리, 네이티브 빌드 없음. NFR-06 권장 알고리즘(확정은 DQ-02). |
 | Claude 호출 | **`@anthropic-ai/sdk`** | 재시도·타임아웃·타입 제공. 직접 HTTP 호출보다 짧고 안전하다. |
+| 고품질 음성 | **Google Cloud Text-to-Speech REST (`fetch`)**, SDK 없음 | 요청 하나·응답 필드 하나라 Node 내장 `fetch`로 30줄 안에 된다(2.4). 키가 없으면 기기 음성만 쓰는 선택 기능이다. |
 | 테스트 러너 | **Vitest** (프론트·백엔드 공통) | TS를 설정 없이 실행, 모듈 모킹(`vi.mock`)과 시각 고정(`vi.setSystemTime`)이 내장. Vite와 같은 계열이라 프론트 설정 공유. |
 | 린트/포맷 | **Biome** (린트 + 포맷 하나) | ESLint + Prettier + 플러그인 조합보다 의존성·설정 파일이 적다. |
 | 프론트 빌드 | **Vite + React 18** (18.x 고정, PRD 9.4) | 개발 서버 프록시(`/api`)와 정적 빌드가 기본 제공된다. `package.json`에 `react`·`react-dom`을 `^18`로 고정하고 19 전용 API(`use`, Actions, `ref` prop 등)는 쓰지 않는다. 새 라이브러리는 React 18 지원을 확인하고 추가한다(2.4). |
 | 라우팅 | **React Router** | 화면 8개(로그인, 가입, 홈, 닉네임, 학습 설정, 음성 대화, 리포트, 승인 대기 목록). 직접 구현할 이유가 없는 유일한 프론트 의존성. |
-| 스타일 | **일반 CSS 파일 하나 + 필요 시 CSS Modules(Vite 내장)** | 와이어프레임 1장의 분기점 1개(`768px`)만 쓴다. UI 라이브러리 불필요(PRD 11장 일정 원칙). 색상은 `styles.css`의 테마 색상 변수(라이트/다크)로만 정하고, 버튼 규격은 와이어프레임 1.1을 따른다. |
+| 스타일 | **일반 CSS 파일**: 전역 `styles.css` + 페이지·컴포넌트별 CSS(`TalkPage.css`, `components/form.css` 등)를 해당 `.tsx`에서 import | 와이어프레임 1장의 분기점 1개(`768px`)만 쓴다. UI 라이브러리 불필요(PRD 11장 일정 원칙). 색상은 `styles.css`의 테마 색상 변수(라이트/다크)로만 정하고, 버튼 규격은 와이어프레임 1.1을 따른다. 테마는 OS 설정이 기본이고 헤더 버튼으로 바꾸면 `html[data-theme]`가 우선한다. |
+| 브라우저 저장소 | **`localStorage`는 화면 선호값만**: 테마(`theme`), 언어별 상대 목소리(`partnerVoice.<언어>`) | 서버에 둘 필요 없는 기기별 설정이다. 로그인·학습 데이터는 저장하지 않는다(1장 원칙 7·8). 접근 실패는 무시한다. |
 | 로컬 DB | **Docker Compose로 PostgreSQL 1개** (개발·테스트 DB 분리) | 동시성 테스트는 실제 PostgreSQL 제약이 필요하다(4.4). 메모리 DB 대체품은 부분 인덱스 동작이 다를 수 있다. |
 | 부하 테스트 | **k6** (npm 의존성 아님, 바이너리) | KPI-01, KPI-02에 PRD가 명시. |
 
@@ -181,7 +196,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 
 - `server` 런타임: `express`, `pg`, `@anthropic-ai/sdk`
 - `web` 런타임: `react`, `react-dom`, `react-router`
-- 개발: `typescript`, `vitest`, `@biomejs/biome`, `vite`, `@vitejs/plugin-react`, `@types/*`
+- 개발: `typescript`, `vitest`, `@vitest/coverage-v8`(server, `npm run test:coverage`), `@biomejs/biome`, `vite`, `@vitejs/plugin-react`, `@types/*`
 
 ---
 
@@ -219,7 +234,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 |---|---|---|
 | 폴더 | kebab-case, 기능명은 도메인 용어 복수형이 아닌 기능 단위 | `features/sessions/`, `features/admin/` |
 | 일반 TS 파일 | kebab-case | `study-date.ts`, `client.ts` |
-| React 컴포넌트·페이지 | PascalCase, 파일당 컴포넌트 1개 | `ConversationPage.tsx`, `ConfirmSheet.tsx` |
+| React 컴포넌트·페이지 | PascalCase, 파일당 컴포넌트 1개 | `TalkPage.tsx`, `ConfirmSheet.tsx` |
 | 테스트 | 대상 파일명 + `.test.ts` | `study-date.test.ts`, `sessions.test.ts` |
 | 마이그레이션 | `NNN_설명.sql` (3자리 번호, snake_case) | `001_init.sql`, `002_add_stamp_index.sql` |
 
@@ -250,6 +265,8 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 | `SESSION_ALREADY_IN_PROGRESS` | 409 | 이미 `IN_PROGRESS` 세션이 있음(BR-14) |
 | `SESSION_NOT_IN_PROGRESS` | 409 | `COMPLETED` 세션에 발화 추가(BR-13) |
 | `PARTNER_REPLY_FAILED` | 502 | 발화 API에서 Claude 응답 생성 실패(AC-09-5, DA-05) |
+| `TTS_FAILED` | 502 | 음성 합성 API에서 Google TTS 호출 실패·타임아웃(BE-17). 앱은 기기 음성으로 대체 |
+| `TTS_UNAVAILABLE` | 503 | 서버에 `GOOGLE_TTS_API_KEY`가 없음(BE-17). 앱은 기기 음성으로 대체 |
 | `INTERNAL_ERROR` | 500 | 예상하지 못한 오류(5.6) |
 
 매직 넘버(5개, 12자, 20자)는 `domain/`의 이름 있는 상수로 둔다. 값이 임시이기 때문이다(A-11, A-13).
@@ -317,7 +334,7 @@ export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
 | 수동 | 음성 인식·재생(Chrome), 난이도별 응답 차이(SC-08 확인 포인트, RK-06), 반응형(NFR-10) | 체크리스트 | NFR-10, NFR-11 |
 | 부하 | KPI-01, KPI-02, KPI-03 | k6 스크립트, 실제 Claude API 사용(PRD 11장) | Day 5 |
 
-- **프론트엔드 자동 테스트는 MVP에서 쓰지 않는다.** 화면 로직이 얇고, 규칙은 서버 테스트가 보장한다. 프론트에 분기 많은 로직(예: 대화 화면 마이크 상태 전이, 와이어프레임 3.3)이 생기면 그 함수만 Vitest 단위 테스트한다.
+- **프론트엔드 자동 테스트는 MVP에서 쓰지 않는다.** 화면 로직이 얇고, 규칙은 서버 테스트가 보장한다. 프론트에 분기 많은 로직이 생기면 그 함수만 Vitest 단위 테스트한다. 현재는 대화 화면 마이크 상태 전이(와이어프레임 3.3)를 순수 함수 `pages/talkReducer.ts`로 빼서 `talkReducer.test.ts`로 테스트한다.
 - **커버리지 게이트는 두지 않는다.** 대신 "BR 18개와 P0 AC 전부에 테스트가 1개 이상"을 완료 기준으로 한다. 측정이 필요하면 `server/src/domain`·`features/*/service.ts` 기준 80%를 참고치로 본다.
 - 테스트 이름에 ID를 넣는다: `it('BR-10: 12/2 23:50 시작, 12/3 00:10 종료 → 12/3 도장')`. 도메인 10장 `테스트` 열에는 테스트 파일 경로를 적는다.
 
@@ -369,6 +386,7 @@ export const toStudyDate = (instant: Date): string =>
   - 예외 throw: 응답 실패(SC-15, AC-09-5), 교정 실패(SC-16, AC-10-4)
 - 파서는 모킹하지 않고 잘못된 JSON·없는 발화 ID 등 실제 문자열로 단위 테스트한다(RK-07).
 - 실제 API 확인은 수동(EN/JA 각 1회, 난이도 양 끝 비교)과 Day 5 부하 테스트에서만 한다.
+- Google TTS도 실제로 호출하지 않는다. 통합 테스트(`test/tts.test.ts`)는 `synthesize`를 `vi.mock`으로 대체하고, 단위 테스트(`features/tts/service.test.ts`)는 `vi.spyOn(globalThis, 'fetch')`로 요청 형식·오류 변환(503/502)을 확인한다.
 
 ### 4.6 시각 고정 (SA-06)
 
@@ -399,6 +417,7 @@ export const toStudyDate = (instant: Date): string =>
 | `DATABASE_URL_UNPOOLED` | 마이그레이션·시드 스크립트용 직접 접속 | 운영 Neon 연동 시 자동 주입. 로컬은 `DATABASE_URL`과 같아도 된다 |
 | `ANTHROPIC_API_KEY` | Claude API 키 | 서버 전용(5.2). 운영은 Vercel 환경변수(Sensitive) |
 | `CLAUDE_MODEL` | 모델 ID | 기본 `claude-sonnet-5-5` (PA-08) |
+| `GOOGLE_TTS_API_KEY` | Google Cloud Text-to-Speech API 키 (선택) | 서버 전용(5.2). Text-to-Speech API만 허용하도록 키를 제한한다. 없으면 앱은 기기 음성만 쓴다. 운영은 Vercel 환경변수(Sensitive) |
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD` | 관리자 시드 | 시드 스크립트에서만 읽음(FR-14, AC-14-1) |
 | `PORT` | 로컬 `src/server.ts` 포트(기본 3000) | Vercel에서는 쓰지 않는다 |
 | `COOKIE_SECURE` | 쿠키 `Secure` 속성 | 운영 `true`, 로컬 HTTP 개발만 `false` |
@@ -421,6 +440,7 @@ export const toStudyDate = (instant: Date): string =>
 - 프론트엔드에는 비밀 값이 하나도 없다. `VITE_` 접두 환경변수에 키·토큰을 넣지 않는다(빌드 산출물에 그대로 들어간다).
 - 배포 전 `web/dist`에서 `sk-ant` 문자열이 없는지 검사한다(NFR-07 검증 방법).
 - 키는 로그·오류 응답에 출력하지 않는다. SDK 오류 객체를 그대로 응답에 넣지 않는다.
+- `GOOGLE_TTS_API_KEY`도 같다. 프론트는 Google을 직접 부르지 않고 `POST /api/tts`(로그인 `LEARNER`만)를 거친다.
 
 ### 5.3 비밀번호·인증 (NFR-06, FR-02)
 
@@ -458,7 +478,7 @@ export const toStudyDate = (instant: Date): string =>
 
 ### 5.6 오류 처리
 
-- 서비스는 `AppError(code)`를 던진다. 공통 에러 미들웨어가 코드 → HTTP 상태(400/401/403/404/409/502)로 바꾸고 3.7 형식으로 응답한다. 502는 외부 API(Claude) 호출 실패에만 쓴다(`PARTNER_REPLY_FAILED`, AC-09-5). 교정 생성 실패는 오류로 응답하지 않는다(AC-10-4).
+- 서비스는 `AppError(code)`를 던진다. 공통 에러 미들웨어가 코드 → HTTP 상태(400/401/403/404/409/502)로 바꾸고 3.7 형식으로 응답한다. 502는 외부 API 호출 실패에만 쓴다(Claude `PARTNER_REPLY_FAILED`, AC-09-5 / Google TTS `TTS_FAILED`). 503은 선택 기능의 키가 없을 때만 쓴다(`TTS_UNAVAILABLE`). 교정 생성 실패는 오류로 응답하지 않는다(AC-10-4).
 - `pg`의 `23505`(유니크 위반)는 제약 이름으로 에러 코드에 매핑한다(4.4).
 - 예상하지 못한 오류는 500 + 고정 메시지로 응답하고, 스택은 로그에만 남긴다.
 
@@ -467,7 +487,7 @@ export const toStudyDate = (instant: Date): string =>
 - `console.log(JSON.stringify({...}))`로 한 줄 JSON을 쓴다. 운영 로그는 Vercel 런타임 로그에 모인다. 로거 헬퍼 `log(level, event, fields)` 하나만 둔다.
 - 공통 필드: `ts`, `level`, `event`, `reqId`, `memberId`(있으면).
 - 요청 로그: 응답 완료 시 `event: "http_request"`, `method`, `path`(ID는 `:id`로 치환한 라우트 패턴), `status`, `durationMs`. KPI-02 p95 계산용.
-- **응답 지연 로그 (FR-15)**: 발화 API에서 `event: "partner_reply"`, `durationMs`(요청 수신 ~ 응답 반환), `claudeMs`(Claude 호출만), `ok`. 종료 API에서 `event: "corrections"`, `claudeMs`, `ok`, `count`. 교정 생성 실패는 `level: "error"`(AC-10-4).
+- **응답 지연 로그 (FR-15)**: 발화 API와 통화 시작 인사 API에서 `event: "partner_reply"`, `durationMs`(요청 수신 ~ 응답 반환), `claudeMs`(Claude 호출만), `ok`. 종료 API에서 `event: "corrections"`, `claudeMs`, `ok`, `count`. 교정 생성 실패는 `level: "error"`(AC-10-4).
 - p50/p95는 부하 테스트 동안의 런타임 로그를 JSON으로 내려받아(`vercel logs` 또는 대시보드) `scripts/latency.ts`로 계산한다. 메트릭 서버는 두지 않는다. 로그 보관 기간이 요금제마다 짧으므로 테스트 직후 내려받는다(DQ-09).
 - **로그에 남기지 않는 것**: 비밀번호, 쿠키·토큰, API 키, 발화 텍스트, 교정 내용(NF-02, NFR-09). 디버깅에 필요하면 길이·ID만 남긴다.
 - 헬스 체크: `GET /api/health` → `SELECT 1` 성공 시 200. 배포 직후 수동 확인과 외부 모니터링에 쓴다.
@@ -488,7 +508,7 @@ export const toStudyDate = (instant: Date): string =>
 | 구성 | Vercel 프로젝트 | 비고 |
 |---|---|---|
 | 프론트엔드 | `study-web` (Root Directory `web`, Vite 프리셋) | 빌드 환경변수에 `VITE_API_BASE_URL`. SPA 폴백은 `web/vercel.json`의 rewrites(모든 경로 → `/index.html`). 없으면 `/report/123` 같은 경로를 새로고침할 때 404가 난다 |
-| 백엔드 | `study-server` (Root Directory `server`) | `src/index.ts`가 Express 앱을 `export default` → Vercel Functions(Node.js, Fluid compute). `/api/*`만 처리하고 정적 파일은 서빙하지 않는다. Claude 대기 시간 때문에 `server/vercel.json`에 `maxDuration`(예: 60초)을 지정한다(DA-04, DQ-09) |
+| 백엔드 | `study-server` (Root Directory `server`) | `src/index.ts`가 Express 앱을 `export default` → Vercel Functions(Node.js, Fluid compute). `/api/*`만 처리하고 정적 파일은 서빙하지 않는다. Claude 대기 시간 때문에 `server/vercel.json`에 `maxDuration` 60초를 지정한다(DA-04, DQ-09). 리전은 `sin1` |
 | DB | Neon (Vercel 마켓플레이스) | 2.5. 백엔드 프로젝트에 연결 |
 
 - **도메인 구성 (DQ-08 결정)**: 자체 도메인을 Vercel에 연결하고 하위 도메인으로 나눈다. 프론트 `app.<도메인>`, 백엔드 `api.<도메인>`. 교차 출처지만 같은 사이트라 `SameSite=Lax` 쿠키가 그대로 동작한다(5.10).
@@ -505,6 +525,7 @@ export const toStudyDate = (instant: Date): string =>
 | Preview | 백엔드 Preview 주소(브랜치별) | (비워도 됨) | 미리보기 프론트 정규식 | `none` | Neon Preview 브랜치 |
 | 로컬 | 비움(프록시) 또는 `http://localhost:3000` | `http://localhost:5173` | (비움) | `lax` | Docker |
 - 로컬 개발: `docker compose up db` → 백엔드 `node --watch src/server.ts`(`:3000`) + Vite(`:5173`, `/api`를 `:3000`으로 프록시). 분리 배포와 같은 조건으로 확인하려면 `VITE_API_BASE_URL=http://localhost:3000`으로 두고 프록시 없이 띄운다(이때 `CORS_ORIGINS=http://localhost:5173`).
+- 로컬 개발에서 휴대폰(iOS)으로 확인할 때는 cloudflared 터널로 Vite 개발 서버를 연다. 터널 호스트는 `web/vite.config.ts`의 `server.allowedHosts`에 넣는다. 운영 구성이 아니다.
 
 ### 5.10 CORS·교차 출처 쿠키 (분리 배포)
 
@@ -570,14 +591,15 @@ Vercel은 브랜치·PR마다 `study-web-<해시>-<팀슬러그>.vercel.app`, `s
 
 ```
 study/
-├── docs/                     # 기획 문서 (1~5번)
+├── docs/                     # 기획 문서 (1~8번) + schema.sql, swagger.json
 ├── web/                      # 프론트엔드 (React SPA, Vercel 프로젝트 study-web)
 ├── server/                   # 백엔드 (Express API 전용, Vercel 프로젝트 study-server)
-├── docker-compose.yml        # 로컬 PostgreSQL (개발 DB + 테스트 DB)
+├── docker-compose.yml        # 로컬 PostgreSQL 17 (개발 DB study + 테스트 DB study_test)
+├── docker/initdb/01-test-db.sql  # 컨테이너 첫 기동 시 study_test 생성
 ├── biome.json                # 린트·포맷 설정 (web, server 공통)
 ├── package.json              # npm workspaces ["web", "server"], 공통 스크립트(dev, check, build)
 ├── package-lock.json
-└── .gitignore                # .env, node_modules, dist, .vercel
+└── .gitignore                # .env, node_modules, dist, coverage, .vercel
 ```
 
 - npm workspaces로 설치·스크립트만 묶는다. `web`과 `server`는 서로 import하지 않는다.
@@ -587,31 +609,35 @@ study/
 
 ```
 web/
-├── index.html
+├── index.html                # 첫 화면 전에 저장된 테마를 적용하는 인라인 스크립트
 ├── .env.example              # VITE_API_BASE_URL (값 예시만)
-├── vite.config.ts            # React 플러그인, 개발 서버 /api 프록시 → :3000 (로컬 전용)
+├── vite.config.ts            # React 플러그인, 개발 서버 /api 프록시 → :3000, allowedHosts(휴대폰 테스트 터널) (로컬 전용)
 ├── vercel.json               # SPA 폴백 rewrites (5.9)
 ├── tsconfig.json
 ├── package.json
 └── src/
-    ├── main.tsx              # 진입점: 라우터·AuthProvider 마운트
-    ├── App.tsx               # 라우트 표, 로그인·역할 가드
+    ├── main.tsx              # 진입점: App 마운트, styles.css
+    ├── App.tsx               # 라우터·AuthProvider, 라우트 표, 로그인·역할 가드
     ├── auth.tsx              # 로그인 회원 컨텍스트 (유일한 전역 상태)
     ├── config.ts             # import.meta.env 읽기 (VITE_API_BASE_URL)
     ├── api.ts                # fetch 래퍼 1개 + 엔드포인트별 함수, 오류 형식 해석
-    ├── speech.ts             # Web Speech API 격리 (STT/TTS, 지원 여부)
+    ├── speech.ts             # 브라우저 음성 격리 (STT/TTS, 고품질 음성 재생, 지원 여부, 2.3)
     ├── domain.ts             # enum 사본, 한국어 라벨, 입력 길이 상수(화면 검증용)
-    ├── styles.css            # 전역 스타일, 768px 분기점 1개
-    ├── pages/                # 라우트 1개 = 파일 1개
+    ├── styles.css            # 전역 스타일, 라이트/다크 테마 변수, 768px 분기점 1개
+    ├── pages/                # 라우트 1개 = 파일 1개, 화면 전용 CSS는 같은 이름 .css
     │   ├── LoginPage.tsx
-    │   ├── SignUpPage.tsx
+    │   ├── SignupPage.tsx
     │   ├── HomePage.tsx               # 오늘 도장·연속 학습일, 학습 시작 (SA-01)
     │   ├── NicknamePage.tsx
-    │   ├── SessionSetupPage.tsx       # 언어·난이도·테마, 진행 중 세션 안내 (와이어프레임 2)
-    │   ├── ConversationPage.tsx       # 음성 대화, 종료 확인 (와이어프레임 3, 4)
-    │   ├── ReportPage.tsx             # 교정 목록 (와이어프레임 5)
-    │   └── AdminPendingMembersPage.tsx
-    └── components/           # 2개 이상 페이지에서 쓰는 것만 (Layout, Button, ConfirmSheet 등)
+    │   ├── SetupPage.tsx / .css       # 언어·난이도·테마, 진행 중 세션 안내 (와이어프레임 2)
+    │   ├── TalkPage.tsx / .css        # 음성 대화(통화 모드, 상대 목소리 선택), 종료 확인 (와이어프레임 3, 4)
+    │   ├── talkReducer.ts             # 마이크 상태 전이 순수 함수 (+ talkReducer.test.ts)
+    │   ├── ReportPage.tsx / .css      # 교정 목록 (와이어프레임 5)
+    │   └── AdminMembersPage.tsx / .css  # 승인 대기 목록
+    └── components/           # 2개 이상 페이지에서 쓰는 것만
+        ├── Layout.tsx                 # 헤더(테마 전환, 로그아웃) + Outlet
+        ├── ConfirmSheet.tsx / .css    # 종료 확인 시트 (현재 사용처는 TalkPage 하나)
+        └── form.css                   # 로그인·가입·닉네임 등 폼 공통 스타일
 ```
 
 | 폴더/파일 | 역할 | 규칙 |
@@ -619,10 +645,11 @@ web/
 | `pages/` | 화면 단위. 데이터 로드(`useEffect` + `api.ts`)와 화면 상태(`useState`)를 직접 가진다 | 페이지끼리 import하지 않는다 |
 | `components/` | 재사용 UI | 한 페이지에서만 쓰는 조각은 그 페이지 파일 안에 둔다. 두 번째 사용처가 생기면 옮긴다 |
 | `api.ts` | 서버 호출의 유일한 통로. URL은 `${API_BASE_URL}/api/...`, `credentials: 'include'`, 오류 응답 본문 `{ "error": { "code", "message" } }`(3.7)에서 `{ code, message }`를 꺼내 넘김, 401이면 로그인 화면으로 | 컴포넌트에서 `fetch` 직접 호출 금지 |
-| `speech.ts` | 브라우저 음성 API의 유일한 통로 | 컴포넌트에서 `window.SpeechRecognition` 직접 접근 금지 |
+| `speech.ts` | 브라우저 음성 API·고품질 음성 재생의 유일한 통로. 고품질 음성 합성은 `api.ts`를 거친다 | 컴포넌트에서 `window.SpeechRecognition`·`speechSynthesis`·`AudioContext` 직접 접근 금지 |
 | `auth.tsx` | 앱 시작 시 `GET /api/me`로 로그인 회원을 불러와 컨텍스트로 제공 | 전역 상태는 이것 하나 |
 
-- 상태관리 라이브러리·데이터 패칭 라이브러리 없이 시작한다(1.1). 대화 화면의 마이크 상태(와이어프레임 3.3)는 `useReducer` 하나로 표현한다.
+- 상태관리 라이브러리·데이터 패칭 라이브러리 없이 시작한다(1.1). 대화 화면의 마이크 상태(와이어프레임 3.3)는 `useReducer` 하나(`talkReducer.ts`)로 표현한다.
+- 기기별 선호값(테마, 상대 목소리)만 `localStorage`에 둔다(2.5).
 
 ### 6.3 백엔드 (`server/`)
 
@@ -634,12 +661,12 @@ server/
 ├── vercel.json               # 함수 maxDuration, 리전 (5.9)
 ├── .env.example              # 로컬 환경변수 목록 (값 없음). .env는 커밋 금지
 ├── migrations/
-│   └── 001_init.sql          # 테이블 8개 + CHECK·UNIQUE·부분 유니크 인덱스
-├── scripts/
-│   ├── migrate.ts            # migrations/ 순서 적용 (약 30줄)
+│   ├── 001_init.sql          # 테이블 8개 + CHECK·UNIQUE·부분 유니크 인덱스
+│   └── 001_init.test.ts      # 테이블·제약 이름·제약 거부 테스트
+├── scripts/                  # 각 스크립트 옆에 *.test.ts (migrate, latency)
+│   ├── migrate.ts            # migrations/ 순서 적용
 │   ├── seed.ts               # 관리자(FR-14), PRESET 테마(PA-07). 멱등
-│   ├── latency.ts            # 로그에서 partner_reply p50/p95 계산 (FR-15)
-│   └── load/k6-sessions.js   # 부하 테스트 (KPI-01~03). 직후 런타임 로그 내려받기
+│   └── latency.ts            # 로그에서 partner_reply p50/p95 계산 (FR-15)
 ├── src/
 │   ├── index.ts              # Vercel 진입점: export default app (listen 없음)
 │   ├── server.ts             # 로컬 진입점: process.loadEnvFile() → app.listen(PORT)
@@ -657,7 +684,7 @@ server/
 │   │   ├── rules.ts          # normalizeNickname(BR-16), normalizeCustomThemeName(BR-17), isQualifyingSession(BR-10)
 │   │   └── study-date.ts     # toStudyDate, calcStreak (BR-09~BR-11)
 │   ├── claude/
-│   │   ├── client.ts         # SDK 호출. generatePartnerReply, generateCorrections
+│   │   ├── client.ts         # SDK 호출. generatePartnerReply(통화 시작 인사 포함), generateCorrections
 │   │   ├── prompts.ts        # 난이도별 지침(RK-06), 시스템 프롬프트
 │   │   └── parse.ts          # 교정 JSON 파싱·검증 (RK-07, BR-15)
 │   └── features/             # 기능별: routes.ts(HTTP) + service.ts(유스케이스·SQL)
@@ -665,17 +692,25 @@ server/
 │       ├── admin/            # 승인 대기 목록, approve/reject (FR-03, FR-04)
 │       ├── me/               # 닉네임 수정, 도장·연속 학습일 (FR-05, FR-13)
 │       ├── themes/           # PRESET 목록 (FR-07)
-│       └── sessions/         # 시작·현재·발화·종료·리포트 (FR-08~FR-12)
-└── test/                     # 통합·동시성 테스트 (실제 DB, Claude 모킹)
+│       ├── sessions/         # 시작·현재·발화·통화 시작 인사 (service.ts), 종료·리포트 (end.ts) (FR-08~FR-12)
+│       └── tts/              # POST /api/tts, Google Cloud TTS 호출 (service.ts + service.test.ts, 2.3)
+└── test/                     # 통합·동시성 테스트 (실제 DB, Claude·TTS 모킹)
     ├── helpers.ts            # 앱 기동, DB 초기화, 회원 생성·로그인 헬퍼
     ├── auth.test.ts
     ├── admin.test.ts
     ├── me.test.ts
+    ├── themes.test.ts
     ├── sessions.test.ts
     ├── sessions-end.test.ts
+    ├── tts.test.ts
     ├── authorization.test.ts # SC-18 9건
-    └── cors.test.ts          # CORS·CSRF·미리보기 패턴 (5.10)
+    ├── cors.test.ts          # CORS·CSRF·미리보기 패턴 (5.10)
+    ├── http.test.ts          # health, 요청 로그 (5.7)
+    └── seed.test.ts          # 시드 멱등
 ```
+
+- `src/` 단위 테스트는 대상 옆에 둔다: `app.test.ts`, `config.test.ts`, `db.test.ts`, `log.test.ts`, `http/errors.test.ts`, `domain/*.test.ts`, `claude/*.test.ts`, `features/tts/service.test.ts`.
+- 부하 테스트(k6) 스크립트는 아직 없다(Day 5, 4.1).
 
 | 폴더 | 역할 | 규칙 |
 |---|---|---|

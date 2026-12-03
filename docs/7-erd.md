@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-ERD-01 |
-| 버전 | v0.1 |
+| 버전 | v0.2 |
 | 상태 | Draft |
 | 작성일 | 2026-12-03 |
-| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.8, 10장·7장·NFR-04), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.6, 3~6장), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.10, 3.5~3.6·4.4) |
+| 기반 문서 | `docs/2-PRD.md` (DOC-PRD-01 v0.9, 10장·7장·NFR-04), `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7, 3~6장), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.14, 3.5~3.6·4.4) |
 
 **작성 원칙**
 
@@ -16,6 +16,14 @@
 - 타입은 원칙 3.5(`id`는 `bigint generated always as identity`, 시각 `timestamptz`, 날짜 `date`, enum은 `text` + `CHECK`)를 따른다. 문서에 없어 정한 타입·제약은 표에 **추정**으로 표시한다.
 - 도메인 4장의 `VoiceConversation`은 **별도 테이블이 없다**. 세션과 1:1이므로 `utterance.session_id`가 세션을 직접 참조한다(PA-09). 연속 학습일(Streak)도 저장하지 않는다(A-05).
 - `auth_session`은 로그인 상태 저장용이며 도메인 엔티티가 아니다(NFR-05, 원칙 DA-01). 학습 세션(`learning_session`)과 구분한다(원칙 3.2).
+- 실행 기준은 `server/migrations/001_init.sql`이다. 이 문서와 `docs/schema.sql`은 그 마이그레이션과 같게 유지한다.
+
+**변경 이력**
+
+| 버전 | 날짜 | 변경 내용 |
+|---|---|---|
+| v0.1 | 2026-12-03 | 초안 |
+| v0.2 | 2026-12-04 | `server/migrations/001_init.sql`과 대조: 제약 이름을 실제 이름으로 명시, 길이 CHECK의 공백 처리를 실제 식으로 정정 |
 
 ## 1. ERD
 
@@ -202,22 +210,22 @@ erDiagram
 
 ### 3.1 DB가 보장하는 규칙
 
-제약 이름은 원칙 3.5 예시를 따른다. 예시에 없는 이름은 추정이다.
+제약 이름은 원칙 3.5 예시를 따르며, 아래 이름은 `001_init.sql`의 실제 이름이다. CHECK 이름은 `<테이블>_<컬럼>_check`(로그인 아이디 형식만 `member_login_id_format_check`)이다.
 
 | 규칙 | DB 제약 | 근거 |
 |---|---|---|
 | 회원당 `IN_PROGRESS` 세션 1개 | 부분 유니크 인덱스 `CREATE UNIQUE INDEX learning_session_one_in_progress_per_member ON learning_session (member_id) WHERE status = 'IN_PROGRESS'` | BR-14, NFR-04, AC-08-3 |
 | 회원·날짜당 도장 1개 | `UNIQUE (member_id, study_date)` (`stamp_member_study_date_key`) | BR-09, NFR-04, AC-12-2 |
-| 도장 근거 세션은 도장 1개에만 | `stamp.session_id` UNIQUE | PRD 10장 |
+| 도장 근거 세션은 도장 1개에만 | `stamp.session_id` UNIQUE (`stamp_session_id_key`) | PRD 10장 |
 | 세션당 리포트 최대 1개 | `learning_report.session_id` UNIQUE (`learning_report_session_id_key`) | BR-08 |
-| 로그인 아이디 중복 금지 | `member.login_id` UNIQUE | AC-01-4 |
-| 토큰 해시 중복 금지 | `auth_session.token_hash` UNIQUE | PRD 10장 |
+| 로그인 아이디 중복 금지 | `member.login_id` UNIQUE (`member_login_id_key`) | AC-01-4 |
+| 토큰 해시 중복 금지 | `auth_session.token_hash` UNIQUE (`auth_session_token_hash_key`) | PRD 10장 |
 | enum 값 | `CHECK`: role, status, target_language, difficulty_level(7단계), theme.type, session status, speaker | BR-06, BR-18, 원칙 3.5 |
 | 길이 | `CHECK`: nickname 1~12, theme.name 1~20, utterance.text 1~500 | BR-16, BR-17, DA-03 |
 | 로그인 아이디 형식 | `CHECK (login_id ~ '^[a-z0-9]{4,20}$')` | AC-01-6, DA-03 |
 | 필수 참조 | `NOT NULL` + FK: `learning_session.theme_id`, `utterance.session_id`, `correction.utterance_id` 등 | BR-05, BR-15 |
 
-- 길이 CHECK는 공백 제거(`btrim`) 후 값에 적용한다. 정규화 자체는 앱이 한다(BR-16, BR-17). 문자 수는 `char_length` 기준(추정).
+- 길이 CHECK의 공백 처리: `nickname`·`theme.name`은 `값 = btrim(값)`(앞뒤 공백 없이 저장)이면서 `char_length` 1~12 / 1~20, `utterance.text`는 `char_length(btrim(text)) >= 1 AND char_length(text) <= 500`이다. 정규화(trim) 자체는 앱이 한다(BR-16, BR-17).
 - `learning_report.session_id`의 UNIQUE는 "최대 1개"만 보장한다. "`COMPLETED`이면 반드시 1개"는 종료 트랜잭션이 보장한다(3.2).
 - 동시 요청 시 409 매핑은 유니크 위반(`23505`)의 제약 이름으로 한다(원칙 4.4).
 
