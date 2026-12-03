@@ -8,8 +8,8 @@
   top: 0;
   z-index: 1;
   padding: 8px 0;
-  background: #fff;
-  border-bottom: 1px solid #ddd;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 .talk-info p {
   margin: 0;
@@ -31,7 +31,7 @@
   min-width: 0;
 }
 .talk-empty {
-  color: #555;
+  color: var(--muted);
 }
 .bubble {
   box-sizing: border-box;
@@ -43,8 +43,8 @@
 }
 .bubble.me {
   align-self: flex-end;
-  background: #1a56db;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .bubble.bot {
   align-self: flex-start;
@@ -52,10 +52,10 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  background: #eef0f4;
+  background: var(--surface-2);
 }
 .bubble.bot.playing {
-  outline: 3px solid #1a56db;
+  outline: 3px solid var(--accent);
 }
 .bubble.bot button {
   min-height: 48px;
@@ -74,8 +74,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ddd;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 .talk-controls .hint,
 .talk-controls p {
@@ -83,29 +83,29 @@
 }
 .talk-error {
   padding: 8px 12px;
-  background: #fde8e8;
-  color: #b00020;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .talk-interim {
   padding: 8px 12px;
-  background: #eef0f4;
+  background: var(--surface-2);
   overflow-wrap: anywhere;
 }
 .talk-mic {
   min-height: 56px;
   border: 0;
   border-radius: 8px;
-  background: #1a56db;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
 }
 .talk-mic.on {
-  background: #c81e1e;
+  background: var(--danger);
   animation: talk-blink 1s infinite;
 }
 .talk-mic:disabled {
-  background: #ccc;
-  color: #666;
+  background: var(--surface-2);
+  color: var(--muted);
   animation: none;
   cursor: not-allowed;
 }
@@ -134,7 +134,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--overlay);
   font-size: 20px;
 }
 @keyframes talk-blink {
@@ -159,7 +159,7 @@
     grid-area: info;
     position: static;
     padding: 16px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--line);
     border-radius: 8px;
   }
   .talk-meta {
@@ -186,19 +186,144 @@
 }
 .talk-call {
   padding: 8px 12px;
-  background: #e6f4ea;
+  background: var(--ok-soft);
   font-weight: 700;
 }
 .talk-call-start {
   min-height: 56px;
   border: 0;
   border-radius: 8px;
-  background: #0e7a3a;
-  color: #fff;
+  background: var(--ok);
+  color: var(--on-accent);
   cursor: pointer;
 }
 .talk-call-start:disabled {
-  background: #ccc;
-  color: #666;
+  background: var(--surface-2);
+  color: var(--muted);
   cursor: not-allowed;
+}
+.talk-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0;
+}
+.talk-voice select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+}
+/* 통화 화면: iOS 통화 화면처럼 화면 전체를 덮는다 */
+.call {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: max(24px, env(safe-area-inset-top)) 24px
+    max(32px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+}
+.call p {
+  margin: 0;
+}
+.call-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 24px;
+}
+.call-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--round);
+  font-size: 30px;
+}
+.call-name {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.call-status {
+  color: var(--muted);
+}
+.call-caption {
+  min-height: 3em;
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.call-error {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.call-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px 8px;
+  margin-top: auto;
+}
+.call-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  text-align: center;
+}
+.call-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--round);
+  font-size: 24px;
+  font-weight: 600;
+}
+/* 목소리 버튼 위에 투명한 select를 덮어 눌렀을 때 목록이 열리게 한다 */
+.call-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.call-end {
+  align-self: center;
+  margin-top: 16px;
+}
+.call-hangup {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--danger);
+  font-size: 28px;
+}
+.call-hangup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 768px) {
+  .call {
+    left: 50%;
+    width: 420px;
+    transform: translateX(-50%);
+  }
 }

@@ -9,7 +9,13 @@ import {
   LANGUAGE_LABELS,
   UTTERANCE_TEXT_MAX_LENGTH,
 } from '../domain';
-import { isSpeechSupported, listen, speak } from '../speech';
+import {
+  isSpeechSupported,
+  listen,
+  listVoices,
+  speak,
+  unlockSpeech,
+} from '../speech';
 import './TalkPage.css';
 import { initialTalkState, talkReducer } from './talkReducer';
 
@@ -31,6 +37,10 @@ export function TalkPage() {
   // 통화 중이면 응답 재생이 끝날 때마다 자동으로 다시 듣는다
   const callRef = useRef(false);
   const [inCall, setInCall] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceURI, setVoiceURI] = useState('');
+  // 통화 루프가 처음 렌더의 함수를 계속 쓰므로, 통화 중 바꾼 목소리는 ref로 읽는다
+  const voiceRef = useRef('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,6 +67,22 @@ export function TalkPage() {
     };
   }, [navigate]);
 
+  // 목소리 목록은 브라우저가 늦게 채우므로 voiceschanged 때마다 다시 읽는다
+  const voiceLang = session?.targetLanguage;
+  useEffect(() => {
+    if (!voiceLang || typeof speechSynthesis === 'undefined') return;
+    let saved = '';
+    try {
+      saved = localStorage.getItem(`partnerVoice.${voiceLang}`) ?? '';
+    } catch {}
+    voiceRef.current = saved;
+    setVoiceURI(saved);
+    const load = () => setVoices(listVoices(voiceLang));
+    load();
+    speechSynthesis.addEventListener('voiceschanged', load);
+    return () => speechSynthesis.removeEventListener('voiceschanged', load);
+  }, [voiceLang]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: 말풍선 수·대기 표시가 바뀔 때만 스크롤한다
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -77,7 +103,7 @@ export function TalkPage() {
       const r = await sendUtterance(session.id, text);
       setUtterances((u) => [...u, r.learnerUtterance, r.partnerUtterance]);
       dispatch({ type: 'REPLY_OK' });
-      await speak(r.partnerUtterance.text, lang);
+      await speak(r.partnerUtterance.text, lang, voiceRef.current);
       dispatch({ type: 'PLAY_END' });
     } catch (e) {
       setError(
@@ -113,6 +139,7 @@ export function TalkPage() {
   };
 
   const startCall = async () => {
+    unlockSpeech();
     callRef.current = true;
     setInCall(true);
     while (callRef.current) {
@@ -132,7 +159,7 @@ export function TalkPage() {
 
   const replay = async (text: string) => {
     dispatch({ type: 'REPLAY_START' });
-    await speak(text, lang);
+    await speak(text, lang, voiceRef.current);
     dispatch({ type: 'PLAY_END' });
   };
 
@@ -164,11 +191,34 @@ export function TalkPage() {
     }
   };
 
+  const chooseVoice = (uri: string) => {
+    voiceRef.current = uri;
+    setVoiceURI(uri);
+    try {
+      localStorage.setItem(`partnerVoice.${lang}`, uri);
+    } catch {}
+    // 통화·재생 중이 아니면 바로 들어 보게 한다
+    if (!inCall && (phase === 'idle' || phase === 'unavailable'))
+      void replay(
+        lang === 'JA' ? 'こんにちは！よろしくね。' : 'Hi! Nice to meet you.',
+      );
+  };
+
   const requestEnd = () => (count < GOAL ? setConfirming(true) : void finish());
 
   const busy = phase === 'waiting' || phase === 'playing' || ending;
   const listening = phase === 'listening';
   const showReplyFailed = phase === 'failed';
+  const voiceOptions = [
+    <option key="" value="">
+      기본
+    </option>,
+    ...voices.map((v) => (
+      <option key={v.voiceURI} value={v.voiceURI}>
+        {v.name} ({v.lang})
+      </option>
+    )),
+  ];
 
   return (
     <div className="talk">
@@ -188,6 +238,17 @@ export function TalkPage() {
           </span>{' '}
           {count} / {GOAL}
         </p>
+        {voices.length > 0 && (
+          <label className="talk-voice">
+            상대 목소리
+            <select
+              value={voiceURI}
+              onChange={(e) => chooseVoice(e.target.value)}
+            >
+              {voiceOptions}
+            </select>
+          </label>
+        )}
         <p className="talk-goal">
           {count >= GOAL
             ? '오늘 도장 조건 달성 ✓'
@@ -260,22 +321,6 @@ export function TalkPage() {
               </button>
             </form>
           </>
-        ) : inCall ? (
-          <>
-            <p className="talk-call" role="status">
-              📞 통화 중 ·{' '}
-              {listening
-                ? '듣고 있어요. 말해 보세요'
-                : phase === 'waiting'
-                  ? '생각 중…'
-                  : phase === 'playing'
-                    ? '말하는 중…'
-                    : '연결 중…'}
-            </p>
-            <button type="button" className="talk-mic on" onClick={hangUp}>
-              📵 끊기
-            </button>
-          </>
         ) : (
           <>
             <button
@@ -290,9 +335,11 @@ export function TalkPage() {
               type="button"
               className={`talk-mic${listening ? ' on' : ''}`}
               disabled={phase === 'waiting' || phase === 'playing' || ending}
-              onClick={() =>
-                listening ? listenRef.current?.stop() : void startListening()
-              }
+              onClick={() => {
+                if (listening) return listenRef.current?.stop();
+                unlockSpeech();
+                void startListening();
+              }}
             >
               {listening
                 ? '■ 말하기 멈춤'
@@ -314,6 +361,90 @@ export function TalkPage() {
         </button>
       </div>
 
+      {inCall && (
+        <div className="call" role="dialog" aria-label="통화 중">
+          <div className="call-who">
+            <span className="call-avatar" aria-hidden="true">
+              🤖
+            </span>
+            <div>
+              <p className="call-name">AI 친구</p>
+              <p className="call-status" role="status">
+                {listening
+                  ? '듣고 있어요. 말해 보세요'
+                  : phase === 'waiting'
+                    ? '생각 중…'
+                    : phase === 'playing'
+                      ? '말하는 중…'
+                      : '연결 중…'}
+              </p>
+            </div>
+          </div>
+
+          {/* 자막: 듣는 중엔 내 말, 그 외엔 상대의 마지막 말 */}
+          <p className="call-caption">
+            {listening ? state.interim || '…' : (lastPartner?.text ?? '')}
+          </p>
+          {error && (
+            <p className="call-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="call-keys">
+            <div className="call-key">
+              <span className="call-round">
+                {Math.min(count, GOAL)}/{GOAL}
+              </span>
+              <span>{count >= GOAL ? '도장 달성' : '도장까지'}</span>
+            </div>
+            <div className="call-key">
+              <span className="call-round" aria-hidden="true">
+                🌐
+              </span>
+              <span>{LANGUAGE_LABELS[lang]}</span>
+            </div>
+            {voices.length > 0 && (
+              <label className="call-key">
+                <span className="call-round" aria-hidden="true">
+                  🗣️
+                </span>
+                <span>목소리</span>
+                <select
+                  className="call-select"
+                  aria-label="상대 목소리"
+                  value={voiceURI}
+                  onChange={(e) => chooseVoice(e.target.value)}
+                >
+                  {voiceOptions}
+                </select>
+              </label>
+            )}
+          </div>
+
+          <div className="call-key call-end">
+            <button
+              type="button"
+              className="call-hangup"
+              aria-label="끊기"
+              onClick={hangUp}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="32"
+                height="32"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#fff"
+                  d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"
+                />
+              </svg>
+            </button>
+            <span>끊기</span>
+          </div>
+        </div>
+      )}
       {confirming && (
         <ConfirmSheet
           missing={GOAL - count}

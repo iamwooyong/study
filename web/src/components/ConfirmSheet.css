@@ -11,7 +11,7 @@
   width: 100%;
   padding: 24px 16px;
   border-radius: 16px 16px 0 0;
-  background: #fff;
+  background: var(--surface);
 }
 .sheet h2 {
   margin: 0 0 8px;
@@ -25,15 +25,15 @@
 }
 .sheet-actions button {
   min-height: 48px;
-  border: 2px solid #1a56db;
+  border: 2px solid var(--accent);
   border-radius: 8px;
-  background: #fff;
-  color: #1a56db;
+  background: var(--surface);
+  color: var(--accent);
   cursor: pointer;
 }
 .sheet-actions .sheet-primary {
-  background: #1a56db;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 @media (min-width: 768px) {
   .sheet-backdrop {

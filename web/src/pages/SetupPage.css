@@ -26,15 +26,15 @@
 .setup-opt {
   min-height: 48px;
   padding: 0 16px;
-  border: 2px solid #999;
+  border: 2px solid var(--line-strong);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
 }
 .setup-opt[aria-pressed="true"] {
-  border-color: #1a56db;
-  background: #1a56db;
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .setup-chips .setup-opt {
   flex: none;
@@ -55,10 +55,10 @@
   display: flex;
   justify-content: space-between;
   min-height: 24px;
-  color: #b42318;
+  color: var(--danger);
 }
 .setup-help span:last-child {
-  color: #555;
+  color: var(--muted);
 }
 .setup-actions {
   position: fixed;
@@ -66,8 +66,8 @@
   right: 0;
   bottom: 0;
   padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid #ddd;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 .setup-btn {
   box-sizing: border-box;
@@ -78,21 +78,21 @@
   min-height: 48px;
   border: 0;
   border-radius: 8px;
-  background: #1a56db;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 16px;
   text-decoration: none;
   cursor: pointer;
 }
 .setup-btn:disabled {
-  background: #ccc;
-  color: #666;
+  background: var(--surface-2);
+  color: var(--muted);
   cursor: not-allowed;
 }
 .setup-card {
   margin-top: 24px;
   padding: 24px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 @media (min-width: 768px) {

@@ -76,7 +76,9 @@ export function listen(opts: {
   rec.continuous = false;
 
   let aborted = false;
+  let settle: (r: ListenResult) => void = () => {};
   const result = new Promise<ListenResult>((resolve) => {
+    settle = resolve;
     let text = '';
     let failure: ListenResult | undefined;
     rec.onresult = (e) => {
@@ -117,9 +119,15 @@ export function listen(opts: {
     },
     abort() {
       aborted = true;
+      // Safari는 abort 뒤 onend가 늦거나 오지 않고 마이크를 잡고 있는 경우가 있어 stop도 부르고 결과를 바로 끝낸다
+      rec.onresult = null;
       try {
         rec.abort();
       } catch {}
+      try {
+        rec.stop();
+      } catch {}
+      settle({ status: 'no-speech' });
     },
   };
 }
@@ -129,8 +137,33 @@ export type SpeakResult =
   | { status: 'unsupported' }
   | { status: 'error' };
 
-/** 재생이 끝나면 resolve. 진행 중인 발화는 취소하고 새로 재생한다. */
-export function speak(text: string, lang: SpeechLang): Promise<SpeakResult> {
+/** iOS Safari는 사용자 탭 안에서 한 번 재생해야 이후 자동 재생을 허용한다. 버튼 클릭 핸들러에서 await 전에 부른다. */
+export function unlockSpeech(): void {
+  if (
+    typeof speechSynthesis === 'undefined' ||
+    typeof SpeechSynthesisUtterance === 'undefined'
+  )
+    return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+
+/** 학습 언어로 말할 수 있는 브라우저 음성 목록. 처음엔 비어 있을 수 있어 voiceschanged 때 다시 부른다. */
+export function listVoices(lang: SpeechLang): SpeechSynthesisVoice[] {
+  if (typeof speechSynthesis === 'undefined') return [];
+  const prefix = LANG_TAG[lang].slice(0, 2);
+  return speechSynthesis.getVoices().filter((v) => v.lang.startsWith(prefix));
+}
+
+/** 재생이 끝나면 resolve. 진행 중인 발화는 취소하고 새로 재생한다. voiceURI가 없거나 못 찾으면 기본 음성. */
+export function speak(
+  text: string,
+  lang: SpeechLang,
+  voiceURI?: string,
+): Promise<SpeakResult> {
   if (
     typeof speechSynthesis === 'undefined' ||
     typeof SpeechSynthesisUtterance === 'undefined'
@@ -139,9 +172,15 @@ export function speak(text: string, lang: SpeechLang): Promise<SpeakResult> {
   }
   return new Promise((resolve) => {
     try {
-      speechSynthesis.cancel();
+      // Safari는 cancel 직후 speak가 소리 없이 끝나는 경우가 있어, 재생 중일 때만 취소한다
+      if (speechSynthesis.speaking || speechSynthesis.pending)
+        speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = LANG_TAG[lang];
+      const voice = voiceURI
+        ? speechSynthesis.getVoices().find((v) => v.voiceURI === voiceURI)
+        : undefined;
+      if (voice) u.voice = voice;
       u.onend = () => resolve({ status: 'ok' });
       // cancel로 끊긴 이전 발화는 'canceled'/'interrupted' 오류로 끝나므로 실패로 보지 않는다.
       u.onerror = (e) =>

@@ -20,11 +20,11 @@
 .hint {
   margin: 0;
   font-size: 14px;
-  color: #555;
+  color: var(--muted);
 }
 .error {
   margin: 0;
-  color: #b00020;
+  color: var(--danger);
 }
 .check {
   display: flex;
@@ -41,4 +41,27 @@
   display: inline-flex;
   align-items: center;
   min-height: 48px;
+}
+.home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 400px;
+  margin-top: 24px;
+}
+.bigbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.bigbtn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
 }

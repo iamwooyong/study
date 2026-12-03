@@ -37,16 +37,14 @@ export function HomePage() {
           <p>연속 학습일 {stamps.streak}일</p>
         </section>
       )}
-      <p>
-        <Link className="linkbtn" to="/setup">
+      <div className="home-actions">
+        <Link className="bigbtn primary" to="/setup">
           학습 시작
         </Link>
-      </p>
-      <p>
-        <Link className="linkbtn" to="/nickname">
+        <Link className="bigbtn" to="/nickname">
           닉네임 수정
         </Link>
-      </p>
+      </div>
     </>
   );
 }
