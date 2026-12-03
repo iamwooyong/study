@@ -1,7 +1,13 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { CurrentSession, Utterance } from '../api';
-import { ApiError, endSession, getCurrentSession, sendUtterance } from '../api';
+import {
+  ApiError,
+  endSession,
+  getCurrentSession,
+  greetPartner,
+  sendUtterance,
+} from '../api';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import {
   DIFFICULTY_LABELS,
@@ -10,10 +16,13 @@ import {
   UTTERANCE_TEXT_MAX_LENGTH,
 } from '../domain';
 import {
+  CLOUD_SUPPORTED,
+  CLOUD_VOICES,
   isSpeechSupported,
   listen,
   listVoices,
   speak,
+  stopSpeaking,
   unlockSpeech,
 } from '../speech';
 import './TalkPage.css';
@@ -23,6 +32,11 @@ type Session = Omit<CurrentSession, 'utterances'>;
 
 export function TalkPage() {
   const navigate = useNavigate();
+  // 학습 설정에서 막 시작했으면 바로 전화를 건다 (새로고침·재진입은 제외)
+  const autoCallRef = useRef(
+    (useLocation().state as { autoCall?: boolean } | null)?.autoCall === true,
+  );
+  const startCallRef = useRef<() => void>(() => {});
   const [session, setSession] = useState<Session | null>(null);
   const [utterances, setUtterances] = useState<Utterance[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -63,9 +77,16 @@ export function TalkPage() {
       alive = false;
       callRef.current = false;
       listenRef.current?.abort();
-      if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+      stopSpeaking();
     };
   }, [navigate]);
+
+  useEffect(() => {
+    if (!session || !autoCallRef.current) return;
+    autoCallRef.current = false;
+    navigate('/talk', { replace: true }); // 새로고침하면 다시 걸지 않게 상태를 지운다
+    startCallRef.current();
+  }, [session, navigate]);
 
   // 목소리 목록은 브라우저가 늦게 채우므로 voiceschanged 때마다 다시 읽는다
   const voiceLang = session?.targetLanguage;
@@ -138,10 +159,27 @@ export function TalkPage() {
     return r.status;
   };
 
+  // 통화를 걸면 대화 상대가 먼저 인사한다. 실패해도 통화는 이어서 듣기부터 시작한다.
+  const greet = async () => {
+    dispatch({ type: 'SEND_START' });
+    setError('');
+    try {
+      const { partnerUtterance } = await greetPartner(session.id);
+      setUtterances((u) => [...u, partnerUtterance]);
+      dispatch({ type: 'REPLY_OK' });
+      if (callRef.current)
+        await speak(partnerUtterance.text, lang, voiceRef.current);
+      dispatch({ type: 'PLAY_END' });
+    } catch {
+      dispatch({ type: 'REPLY_FAILED' });
+    }
+  };
+
   const startCall = async () => {
     unlockSpeech();
     callRef.current = true;
     setInCall(true);
+    await greet();
     while (callRef.current) {
       const status = await startListening();
       // 말이 없었으면 계속 듣고, 마이크를 쓸 수 없거나 인식 오류면 통화를 끝낸다(오류 반복 방지)
@@ -151,10 +189,14 @@ export function TalkPage() {
     setInCall(false);
   };
 
+  startCallRef.current = () => {
+    if (!state.textOnly) void startCall();
+  };
+
   const hangUp = () => {
     callRef.current = false;
     listenRef.current?.abort();
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    stopSpeaking();
   };
 
   const replay = async (text: string) => {
@@ -175,7 +217,7 @@ export function TalkPage() {
     setConfirming(false);
     setEnding(true);
     listenRef.current?.abort();
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    stopSpeaking();
     try {
       let res: Awaited<ReturnType<typeof endSession>>;
       try {
@@ -210,18 +252,35 @@ export function TalkPage() {
   const listening = phase === 'listening';
   const showReplyFailed = phase === 'failed';
   // 예전에 고른 로봇 음성처럼 목록에서 빠진 값은 자동으로 보여 준다
-  const selectedVoice = voices.some((v) => v.voiceURI === voiceURI)
-    ? voiceURI
-    : '';
+  const selectedVoice =
+    voices.some((v) => v.voiceURI === voiceURI) ||
+    (CLOUD_SUPPORTED && CLOUD_VOICES.some((v) => v.id === voiceURI))
+      ? voiceURI
+      : '';
   const voiceOptions = [
     <option key="" value="">
-      자동 (가장 자연스러운 목소리)
+      {CLOUD_SUPPORTED
+        ? '자동 (Google 고품질)'
+        : '자동 (가장 자연스러운 목소리)'}
     </option>,
-    ...voices.map((v) => (
-      <option key={v.voiceURI} value={v.voiceURI}>
-        {v.name} ({v.lang})
-      </option>
-    )),
+    CLOUD_SUPPORTED && (
+      <optgroup key="cloud" label="Google 고품질">
+        {CLOUD_VOICES.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.label}
+          </option>
+        ))}
+      </optgroup>
+    ),
+    voices.length > 0 && (
+      <optgroup key="device" label="이 기기 목소리">
+        {voices.map((v) => (
+          <option key={v.voiceURI} value={v.voiceURI}>
+            {v.name} ({v.lang})
+          </option>
+        ))}
+      </optgroup>
+    ),
   ];
 
   return (
@@ -242,7 +301,7 @@ export function TalkPage() {
           </span>{' '}
           {count} / {GOAL}
         </p>
-        {voices.length > 0 && (
+        {
           <label className="talk-voice">
             상대 목소리
             <select
@@ -252,7 +311,7 @@ export function TalkPage() {
               {voiceOptions}
             </select>
           </label>
-        )}
+        }
         <p className="talk-goal">
           {count >= GOAL
             ? '오늘 도장 조건 달성 ✓'
@@ -408,7 +467,7 @@ export function TalkPage() {
               </span>
               <span>{LANGUAGE_LABELS[lang]}</span>
             </div>
-            {voices.length > 0 && (
+            {
               <label className="call-key">
                 <span className="call-round" aria-hidden="true">
                   🗣️
@@ -423,7 +482,7 @@ export function TalkPage() {
                   {voiceOptions}
                 </select>
               </label>
-            )}
+            }
           </div>
 
           <div className="call-key call-end">

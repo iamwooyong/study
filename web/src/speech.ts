@@ -1,3 +1,5 @@
+import { ApiError, synthesizeSpeech } from './api';
+
 // 브라우저 음성(인식·합성) 접근은 이 파일에서만 한다. 미지원·거부는 예외 대신 상태 값으로 돌려준다.
 
 export type SpeechLang = 'EN' | 'JA';
@@ -137,8 +139,91 @@ export type SpeakResult =
   | { status: 'unsupported' }
   | { status: 'error' };
 
+/** Google 고품질 목소리(서버 /api/tts, Chirp 3 HD). 값은 'google:<이름>' */
+export const CLOUD_VOICES = [
+  { id: 'google:Aoede', label: 'Aoede · 여성' },
+  { id: 'google:Kore', label: 'Kore · 여성' },
+  { id: 'google:Puck', label: 'Puck · 남성' },
+  { id: 'google:Charon', label: 'Charon · 남성' },
+] as const;
+const CLOUD_PREFIX = 'google:';
+
+// iOS Safari는 페이지가 오디오를 재생한 뒤 다음 음성 인식에 마이크 소리를 넣어 주지 않는다
+// (<audio>·Web Audio 모두, 멈춤을 기다려도 같음). 그래서 iOS에서는 기기 음성만 쓴다.
+const IS_IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.userAgent.includes('Macintosh') &&
+      navigator.maxTouchPoints > 1));
+
+/** 이 기기에서 Google 고품질 목소리를 쓸 수 있는지 */
+export const CLOUD_SUPPORTED = !IS_IOS;
+
+// 서버에 키가 없으면(503) 이 화면에서는 다시 묻지 않고 기기 음성만 쓴다
+let cloudOff = false;
+
+// 고품질 음성은 Web Audio로 재생한다. iOS에서 <audio> 요소로 재생하면 그 뒤 음성 인식에 소리가 들어오지 않았다.
+// 컨텍스트는 탭 안에서 한 번 열어 두고(unlockSpeech), 재생하지 않을 때는 멈춰 두어 마이크를 막지 않는다.
+let ctx: AudioContext | undefined;
+const RELEASE_DELAY_MS = 250;
+let endCurrent: (() => void) | undefined;
+
+function audioContext(): AudioContext | undefined {
+  if (typeof AudioContext === 'undefined') return undefined;
+  ctx ??= new AudioContext();
+  return ctx;
+}
+
+/** MP3(base64)를 재생하고 끝나면 true, 재생하지 못하면 false (기기 음성으로 대체). */
+async function playAudio(base64: string): Promise<boolean> {
+  endCurrent?.();
+  const c = audioContext();
+  if (!c) return false;
+  try {
+    const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+    const buffer = await c.decodeAudioData(bytes.buffer);
+    await c.resume();
+    return await new Promise((resolve) => {
+      const source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(c.destination);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        endCurrent = undefined;
+        source.onended = null;
+        try {
+          source.stop();
+        } catch {}
+        // iOS는 재생 모드가 완전히 풀리기 전에 인식을 시작하면 마이크 소리가 들어오지 않는다.
+        // 멈춤이 끝날 때까지 기다리고 잠깐 여유를 둔 뒤 다음 듣기로 넘긴다.
+        c.suspend()
+          .catch(() => {})
+          .finally(() => setTimeout(() => resolve(true), RELEASE_DELAY_MS));
+      };
+      endCurrent = finish;
+      source.onended = finish;
+      source.start();
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** 재생 중인 음성(기기·고품질 모두)을 멈춘다. */
+export function stopSpeaking(): void {
+  endCurrent?.();
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+}
+
 /** iOS Safari는 사용자 탭 안에서 한 번 재생해야 이후 자동 재생을 허용한다. 버튼 클릭 핸들러에서 await 전에 부른다. */
 export function unlockSpeech(): void {
+  const c = CLOUD_SUPPORTED ? audioContext() : undefined;
+  // 탭 안에서 한 번 깨워 두면 이후 재생이 허용된다. 바로 다시 멈춰 마이크를 막지 않는다.
+  c?.resume()
+    .then(() => (endCurrent ? undefined : c.suspend()))
+    .catch(() => {});
   if (
     typeof speechSynthesis === 'undefined' ||
     typeof SpeechSynthesisUtterance === 'undefined'
@@ -186,11 +271,35 @@ export function listVoices(lang: SpeechLang): SpeechSynthesisVoice[] {
     );
 }
 
-/** 재생이 끝나면 resolve. 진행 중인 발화는 취소하고 새로 재생한다. voiceURI가 없거나 목록에 없으면 가장 자연스러운 음성. */
-export function speak(
+/**
+ * 재생이 끝나면 resolve. 목소리를 고르지 않았거나 Google 목소리면 고품질 음성을 먼저 쓰고,
+ * 실패하면 기기 음성(목록에 없으면 가장 자연스러운 것)으로 재생한다.
+ */
+export async function speak(
   text: string,
   lang: SpeechLang,
-  voiceURI?: string,
+  voiceURI = '',
+): Promise<SpeakResult> {
+  const cloud = voiceURI === '' ? CLOUD_VOICES[0].id : voiceURI;
+  if (CLOUD_SUPPORTED && !cloudOff && cloud.startsWith(CLOUD_PREFIX)) {
+    try {
+      const { audio } = await synthesizeSpeech(
+        text,
+        lang,
+        cloud.slice(CLOUD_PREFIX.length),
+      );
+      if (await playAudio(audio)) return { status: 'ok' };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 503) cloudOff = true;
+    }
+  }
+  return speakDevice(text, lang, voiceURI);
+}
+
+function speakDevice(
+  text: string,
+  lang: SpeechLang,
+  voiceURI: string,
 ): Promise<SpeakResult> {
   if (
     typeof speechSynthesis === 'undefined' ||

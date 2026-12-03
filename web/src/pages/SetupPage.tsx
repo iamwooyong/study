@@ -10,6 +10,7 @@ import {
   LANGUAGE_LABELS,
   TARGET_LANGUAGES,
 } from '../domain';
+import { unlockSpeech } from '../speech';
 import './SetupPage.css';
 
 type Load = 'loading' | 'ready' | 'inProgress' | 'error';
@@ -77,6 +78,8 @@ export function SetupPage() {
 
   const start = async () => {
     if (!language || !level || !canStart) return;
+    // 대화 화면에서 바로 전화를 걸므로, iOS 음성 재생은 이 탭 안에서 미리 열어 둔다
+    unlockSpeech();
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -87,7 +90,7 @@ export function SetupPage() {
           ? { customThemeName: trimmed }
           : { themeId: themeId as string }),
       });
-      navigate('/talk');
+      navigate('/talk', { state: { autoCall: true } });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'SESSION_ALREADY_IN_PROGRESS') {
         setLoad('inProgress');

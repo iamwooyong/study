@@ -149,6 +149,18 @@ export const getCurrentSession = () =>
     'GET',
     '/api/sessions/current',
   );
+/** 대화 상대 응답을 Google 고품질 음성(MP3 base64)으로 받는다. 키가 없으면 503. */
+export const synthesizeSpeech = (
+  text: string,
+  language: TargetLanguage,
+  voice: string,
+) => request<{ audio: string }>('POST', '/api/tts', { text, language, voice });
+/** 통화 시작: 대화 상대가 먼저 인사한다(PARTNER 발화로 저장). */
+export const greetPartner = (sessionId: Id) =>
+  request<{ partnerUtterance: Utterance }>(
+    'POST',
+    `/api/sessions/${sessionId}/greeting`,
+  );
 export const sendUtterance = (sessionId: Id, text: string) =>
   request<{
     learnerUtterance: Utterance;
