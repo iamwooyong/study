@@ -705,9 +705,9 @@ flowchart LR
 - `src/pages/HomePage.tsx`: 지금은 "학습 시작"과 로그아웃만 둔다. 도장·연속 학습일은 FE-09에서 붙인다.
 
 **완료 조건**
-- [ ] 로그인하지 않은 상태로 보호 경로에 들어가면 로그인 화면으로 간다 (SA-05).
-- [ ] 로그인 후 새로고침해도 로그인 상태가 유지된다(`GET /api/me`).
-- [ ] `pages/`와 `components/`에 `fetch`를 직접 호출하는 코드가 없다 (grep).
+- [x] 로그인하지 않은 상태로 보호 경로에 들어가면 로그인 화면으로 간다 (SA-05).
+- [x] 로그인 후 새로고침해도 로그인 상태가 유지된다(`GET /api/me`).
+- [x] `pages/`와 `components/`에 `fetch`를 직접 호출하는 코드가 없다 (grep).
 
 #### FE-03 로그인·가입 화면
 
@@ -756,7 +756,7 @@ flowchart LR
 **완료 조건**
 - [ ] Chrome 데스크톱에서 `en-US`·`ja-JP` 인식(중간 결과 콜백 포함)과 `speak` 재생이 동작한다 (RK-02).
 - [ ] 마이크 권한을 차단하거나 음성 인식 미지원 브라우저에서 열어도 예외 없이 상태 값을 돌려준다 (SC-17).
-- [ ] `SpeechRecognition`·`speechSynthesis`를 직접 접근하는 코드가 이 파일에만 있다.
+- [x] `SpeechRecognition`·`speechSynthesis`를 직접 접근하는 코드가 이 파일에만 있다.
 - [ ] 확인 결과를 OPS-04 판단 자료로 기록한다.
 
 #### FE-06 학습 설정 화면

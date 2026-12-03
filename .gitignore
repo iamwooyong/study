@@ -25,3 +25,6 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Playwright MCP 스냅샷·로그
+.playwright-mcp/
