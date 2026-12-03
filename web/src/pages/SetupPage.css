@@ -1,0 +1,129 @@
+.setup {
+  padding-bottom: 88px; /* 모바일 고정 버튼 자리 */
+}
+.setup fieldset {
+  border: 0;
+  margin: 0 0 24px;
+  padding: 0;
+  min-width: 0;
+}
+.setup legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.setup-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.setup-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.setup-opt {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid #999;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.setup-opt[aria-pressed="true"] {
+  border-color: #1a56db;
+  background: #1a56db;
+  color: #fff;
+}
+.setup-chips .setup-opt {
+  flex: none;
+}
+.setup-custom {
+  display: block;
+  margin-top: 8px;
+}
+.setup-custom input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+  font-size: 16px;
+}
+.setup-help {
+  display: flex;
+  justify-content: space-between;
+  min-height: 24px;
+  color: #b42318;
+}
+.setup-help span:last-child {
+  color: #555;
+}
+.setup-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 16px;
+  background: #fff;
+  border-top: 1px solid #ddd;
+}
+.setup-btn {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: #1a56db;
+  color: #fff;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.setup-btn:disabled {
+  background: #ccc;
+  color: #666;
+  cursor: not-allowed;
+}
+.setup-card {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+@media (min-width: 768px) {
+  .setup {
+    padding-bottom: 0;
+  }
+  .setup-options {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .setup-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .setup-custom input {
+    max-width: 320px;
+  }
+  .setup-actions {
+    position: static;
+    padding: 0;
+    border: 0;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .setup-actions .setup-btn {
+    width: auto;
+    padding: 0 32px;
+  }
+  .setup-card .setup-btn {
+    width: auto;
+    display: inline-flex;
+    padding: 0 24px;
+  }
+}

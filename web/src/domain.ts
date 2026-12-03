@@ -36,7 +36,7 @@ export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
   MIDDLE_SCHOOL: '중학생',
   HIGH_SCHOOL: '고등학생',
   ADULT_BEGINNER: '성인 초급',
-  ADULT_ADVANCED: '성인 고급',
+  ADULT_ADVANCED: '성인 중·상급',
 };
 
 export const NICKNAME_MAX_LENGTH = 12;

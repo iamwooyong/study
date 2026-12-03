@@ -97,9 +97,10 @@ async function request<T>(
     res = await fetch(`${API_BASE_URL}${path}`, {
       method,
       credentials: 'include',
+      // 서버 CSRF 검사는 GET 외 모든 요청에 JSON Content-Type을 요구한다 (원칙 5.10)
       headers:
-        body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
+      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', '네트워크 연결을 확인해 주세요.');
