@@ -8,7 +8,6 @@ import {
   greetPartner,
   sendUtterance,
 } from '../api';
-import { ConfirmSheet } from '../components/ConfirmSheet';
 import {
   DIFFICULTY_LABELS,
   STAMP_MIN_LEARNER_UTTERANCES as GOAL,
@@ -21,6 +20,7 @@ import {
   isSpeechSupported,
   listen,
   listVoices,
+  onVoicesChanged,
   speak,
   stopSpeaking,
   unlockSpeech,
@@ -91,7 +91,7 @@ export function TalkPage() {
   // 목소리 목록은 브라우저가 늦게 채우므로 voiceschanged 때마다 다시 읽는다
   const voiceLang = session?.targetLanguage;
   useEffect(() => {
-    if (!voiceLang || typeof speechSynthesis === 'undefined') return;
+    if (!voiceLang) return;
     let saved = '';
     try {
       saved = localStorage.getItem(`partnerVoice.${voiceLang}`) ?? '';
@@ -100,8 +100,7 @@ export function TalkPage() {
     setVoiceURI(saved);
     const load = () => setVoices(listVoices(voiceLang));
     load();
-    speechSynthesis.addEventListener('voiceschanged', load);
-    return () => speechSynthesis.removeEventListener('voiceschanged', load);
+    return onVoicesChanged(load);
   }, [voiceLang]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 말풍선 수·대기 표시가 바뀔 때만 스크롤한다
@@ -520,6 +519,52 @@ export function TalkPage() {
           리포트를 만들고 있어요…
         </div>
       )}
+    </div>
+  );
+}
+
+// 종료 확인 시트(와이어프레임 4). 이 화면에서만 쓰므로 페이지 파일 안에 둔다(원칙 6.2).
+type ConfirmSheetProps = {
+  missing: number;
+  onContinue: () => void;
+  onEnd: () => void;
+};
+
+function ConfirmSheet({ missing, onContinue, onEnd }: ConfirmSheetProps) {
+  const continueRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    continueRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onContinue();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onContinue]);
+
+  return (
+    <div className="sheet-backdrop">
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sheet-title"
+      >
+        <h2 id="sheet-title">학습을 끝낼까요?</h2>
+        <p>도장을 받으려면 {missing}개 더 말해야 해요.</p>
+        <div className="sheet-actions">
+          <button
+            ref={continueRef}
+            type="button"
+            className="sheet-btn sheet-primary"
+            onClick={onContinue}
+          >
+            계속 말하기
+          </button>
+          <button type="button" className="sheet-btn" onClick={onEnd}>
+            그래도 종료
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

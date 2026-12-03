@@ -5,10 +5,10 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PLAN-01 |
-| 버전 | v0.7 |
+| 버전 | v0.8 |
 | 상태 | Draft |
 | 작성일 | 2026-12-03 |
-| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7), `docs/2-PRD.md` (DOC-PRD-01 v0.9), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.6), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.7), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.14), `docs/6-arch-diagram.md` (DOC-ARCH-01 v0.2), `docs/7-erd.md` (DOC-ERD-01 v0.2), `docs/schema.sql` (ERD v0.1 기반, 실행 검증 전) |
+| 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7), `docs/2-PRD.md` (DOC-PRD-01 v0.9), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.6), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.7), `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.15), `docs/6-arch-diagram.md` (DOC-ARCH-01 v0.2), `docs/7-erd.md` (DOC-ERD-01 v0.2), `docs/schema.sql` (ERD v0.1 기반, 실행 검증 전) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
@@ -16,6 +16,7 @@
 | 버전 | 날짜 | 변경 내용 |
 |---|---|---|
 | v0.1 | 2026-12-03 | 초안 |
+| v0.8 | 2026-12-04 | 코드·문서 불일치 3건 해소: FE-05(`TalkPage`의 `speechSynthesis` 직접 사용 → `speech.ts`의 `onVoicesChanged`), FE-12(`ConfirmSheet.css`의 색상 값 → 테마 변수 `--backdrop`), FE-08(종료 확인 시트를 페이지 파일 안으로) |
 | v0.7 | 2026-12-04 | 현재 코드에 맞춤: FE-03·FE-04·FE-06·FE-07·FE-08·FE-10 화면 파일 이름(`SignupPage`·`AdminMembersPage`·`SetupPage`·`TalkPage`+`talkReducer`), BE-12 `end.ts`, BE-17 파일 경로, FE-11 선행에 BE-18 추가, 의존 그래프에 FE-12 선행 간선 추가, BE-17·BE-18을 6장으로 옮기고 FE-13을 FE-12 뒤로, 8.2·10장 작업량 합계(56.5h), 11장 외부 서비스 연동에 Google Cloud TTS 예외 표기 |
 | v0.6 | 2026-12-04 | 사용자 요청으로 BE-18 통화 시작 인사 API 추가, FE-11에 상대가 먼저 인사 반영, 11장에서 W-04 제외(결정됨), 기반 문서 와이어프레임 v0.6·원칙 v0.13 |
 | v0.5 | 2026-12-03 | 사용자 요청으로 고품질 음성 추가: BE-17 음성 합성 API(Google Cloud TTS), FE-13 고품질 음성 재생, 기반 문서 원칙 v0.12 |
@@ -865,7 +866,7 @@ flowchart LR
 
 **수행 작업**
 - **종료 흐름** (`TalkPage.tsx`)
-  - `LEARNER` 발화가 5개 미만이면 `src/components/ConfirmSheet.tsx`를 띄운다. 데스크톱은 가운데 모달(400px), 모바일은 하단 시트다. 문구는 "도장을 받으려면 N개 더", 버튼은 `계속 말하기`(기본 강조)와 `그래도 종료`.
+  - `LEARNER` 발화가 5개 미만이면 종료 확인 시트(`TalkPage.tsx` 안의 `ConfirmSheet`, 스타일은 `TalkPage.css`)를 띄운다. 데스크톱은 가운데 모달(400px), 모바일은 하단 시트다. 문구는 "도장을 받으려면 N개 더", 버튼은 `계속 말하기`(기본 강조)와 `그래도 종료`.
   - 5개 이상이면 확인 없이 바로 종료한다.
   - 종료 처리 중에는 전체 화면에 "리포트를 만들고 있어요…"를 띄우고 버튼을 막는다. 응답이 끊기면 다시 요청한다(종료 API가 멱등).
 - **리포트 화면** (`src/pages/ReportPage.tsx`)

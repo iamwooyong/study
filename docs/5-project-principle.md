@@ -5,7 +5,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 ID | DOC-PRINCIPLE-01 |
-| 버전 | v0.14 |
+| 버전 | v0.15 |
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
 | 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7), `docs/2-PRD.md` (DOC-PRD-01 v0.9), `docs/3-user-scenario.md` (DOC-SCENARIO-01 v0.6), `docs/4-wireframes.md` (DOC-WIREFRAME-01 v0.7) |
@@ -29,6 +29,7 @@
 | v0.12 | 2026-12-03 | 고품질 음성(Google Cloud TTS) 추가: `POST /api/tts`(API 17개), 오류 코드 `TTS_FAILED`(502)·`TTS_UNAVAILABLE`(503)(3.4, 5.6), 환경변수 `GOOGLE_TTS_API_KEY`(선택, 서버 전용) |
 | v0.13 | 2026-12-04 | 통화 시작 인사 API `POST /api/sessions/:id/greeting` 추가(API 18개, W-04 결정). Claude 입력이 상대 발화로 시작하면 버리지 않고 통화 시작 표시를 앞에 붙인다 |
 | v0.14 | 2026-12-04 | 현재 코드와 맞춤: Google TTS 격리(`features/tts/service.ts`, `fetch`)·`speech.ts` 공개 함수·iOS 제약(2.1, 2.3), 통화 시작 인사 순서(2.3), 스타일·테마·`localStorage`(2.5), 개발 의존성(2.5), 페이지 이름(3.3), 프론트 단위 테스트·TTS 모킹(4.1, 4.5), 로컬 휴대폰 테스트(5.9), 6장 디렉토리 트리(실제 파일명, `features/tts`, 테스트 파일, `docker/`, 미작성 k6 스크립트 제거) |
+| v0.15 | 2026-12-04 | 코드 정리 반영: 종료 확인 시트를 `TalkPage.tsx` 안으로 이동(6.2 규칙), 파일 이름 규칙 문구 보완(3.x), `speech.ts`에 `onVoicesChanged` 추가(2.3), 반투명 배경도 테마 변수 `--backdrop` |
 
 **작성 원칙**
 
@@ -154,7 +155,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 
 **브라우저 음성 (`web/src/speech.ts`)**
 
-- Web Speech API(`SpeechRecognition`, `speechSynthesis`)와 고품질 음성 재생(Web Audio `AudioContext`)은 이 파일에서만 접근한다. 공개 함수: `isSpeechSupported()`, `listen({ lang, onInterim })`(→ `result`·`stop()`·`abort()`), `speak(text, lang, voiceURI?)`, `stopSpeaking()`, `unlockSpeech()`(탭 핸들러에서 재생 허용), `listVoices(lang)`, 상수 `CLOUD_VOICES`·`CLOUD_SUPPORTED`.
+- Web Speech API(`SpeechRecognition`, `speechSynthesis`)와 고품질 음성 재생(Web Audio `AudioContext`)은 이 파일에서만 접근한다. 공개 함수: `isSpeechSupported()`, `listen({ lang, onInterim })`(→ `result`·`stop()`·`abort()`), `speak(text, lang, voiceURI?)`, `stopSpeaking()`, `unlockSpeech()`(탭 핸들러에서 재생 허용), `listVoices(lang)`, `onVoicesChanged(listener)`(목록 갱신 구독, 정리 함수 반환), 상수 `CLOUD_VOICES`·`CLOUD_SUPPORTED`.
 - 언어 매핑(`EN` → `en-US`, `JA` → `ja-JP`)도 여기서 한다. 미지원·권한 거부는 예외 대신 상태 값으로 돌려준다(SC-17, W-01).
 - `speak`는 Google 목소리(기본값)면 `api.ts`의 `/api/tts`로 합성해 재생하고, 실패하면 기기 음성으로 대체한다. 503을 한 번 받으면 그 화면에서는 다시 요청하지 않는다. 기기 음성은 로봇·효과음 음성을 빼고 자연스러운 순으로 고르며 속도 1.1로 재생한다.
 - **iOS에서는 Google 목소리를 쓰지 않는다**(`CLOUD_SUPPORTED = false`). iOS Safari는 페이지가 오디오를 재생한 뒤 다음 음성 인식에 마이크 소리를 넣어 주지 않기 때문이다.
@@ -234,7 +235,7 @@ export async function withTransaction<T>(fn: (c: pg.PoolClient) => Promise<T>): 
 |---|---|---|
 | 폴더 | kebab-case, 기능명은 도메인 용어 복수형이 아닌 기능 단위 | `features/sessions/`, `features/admin/` |
 | 일반 TS 파일 | kebab-case | `study-date.ts`, `client.ts` |
-| React 컴포넌트·페이지 | PascalCase, 파일당 컴포넌트 1개 | `TalkPage.tsx`, `ConfirmSheet.tsx` |
+| React 컴포넌트·페이지 | PascalCase, 파일당 내보내는 컴포넌트 1개. 한 페이지에서만 쓰는 조각은 내보내지 않고 그 페이지 파일 안에 둔다(6.2) | `TalkPage.tsx`(+내부 `ConfirmSheet`), `Layout.tsx` |
 | 테스트 | 대상 파일명 + `.test.ts` | `study-date.test.ts`, `sessions.test.ts` |
 | 마이그레이션 | `NNN_설명.sql` (3자리 번호, snake_case) | `001_init.sql`, `002_add_stamp_index.sql` |
 
@@ -630,13 +631,12 @@ web/
     │   ├── HomePage.tsx               # 오늘 도장·연속 학습일, 학습 시작 (SA-01)
     │   ├── NicknamePage.tsx
     │   ├── SetupPage.tsx / .css       # 언어·난이도·테마, 진행 중 세션 안내 (와이어프레임 2)
-    │   ├── TalkPage.tsx / .css        # 음성 대화(통화 모드, 상대 목소리 선택), 종료 확인 (와이어프레임 3, 4)
+    │   ├── TalkPage.tsx / .css        # 음성 대화(통화 모드, 상대 목소리 선택), 종료 확인 시트(파일 안 ConfirmSheet) (와이어프레임 3, 4)
     │   ├── talkReducer.ts             # 마이크 상태 전이 순수 함수 (+ talkReducer.test.ts)
     │   ├── ReportPage.tsx / .css      # 교정 목록 (와이어프레임 5)
     │   └── AdminMembersPage.tsx / .css  # 승인 대기 목록
     └── components/           # 2개 이상 페이지에서 쓰는 것만
         ├── Layout.tsx                 # 헤더(테마 전환, 로그아웃) + Outlet
-        ├── ConfirmSheet.tsx / .css    # 종료 확인 시트 (현재 사용처는 TalkPage 하나)
         └── form.css                   # 로그인·가입·닉네임 등 폼 공통 스타일
 ```
 

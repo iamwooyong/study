@@ -337,3 +337,55 @@
     transform: translateX(-50%);
   }
 }
+/* 종료 확인 시트 (와이어프레임 4) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  background: var(--backdrop);
+}
+.sheet {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 16px;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+}
+.sheet h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sheet-btn {
+  min-height: 56px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.sheet-btn.sheet-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+@media (min-width: 768px) {
+  .sheet-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+  .sheet {
+    width: 400px;
+    border-radius: 20px;
+  }
+  .sheet-actions {
+    flex-direction: row-reverse;
+  }
+  .sheet-btn {
+    flex: 1;
+  }
+}

@@ -253,6 +253,13 @@ const quality = (v: SpeechSynthesisVoice) =>
         ? 2
         : 3;
 
+/** 브라우저가 음성 목록을 (늦게) 채울 때마다 부른다. 정리 함수를 돌려준다. */
+export function onVoicesChanged(listener: () => void): () => void {
+  if (typeof speechSynthesis === 'undefined') return () => {};
+  speechSynthesis.addEventListener('voiceschanged', listener);
+  return () => speechSynthesis.removeEventListener('voiceschanged', listener);
+}
+
 /**
  * 학습 언어로 말할 수 있는 자연스러운 음성 목록(좋은 순). 로봇·효과음 음성은 뺀다.
  * 처음엔 비어 있을 수 있어 voiceschanged 때 다시 부른다.

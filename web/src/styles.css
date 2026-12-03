@@ -17,6 +17,7 @@
   --ok-soft: #e3f6ea;
   --overlay: rgba(242, 244, 247, 0.95);
   --round: rgba(17, 24, 39, 0.08);
+  --backdrop: rgba(0, 0, 0, 0.4);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -37,6 +38,7 @@
     --ok-soft: #16301f;
     --overlay: rgba(20, 28, 38, 0.95);
     --round: rgba(255, 255, 255, 0.12);
+    --backdrop: rgba(0, 0, 0, 0.6);
   }
 }
 :root[data-theme="dark"] {
@@ -57,6 +59,7 @@
   --ok-soft: #16301f;
   --overlay: rgba(20, 28, 38, 0.95);
   --round: rgba(255, 255, 255, 0.12);
+  --backdrop: rgba(0, 0, 0, 0.6);
 }
 
 body {

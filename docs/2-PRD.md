@@ -9,7 +9,7 @@
 | 상태 | Draft |
 | 작성일 | 2026-12-02 |
 | 기반 문서 | `docs/1-domain-definition.md` (DOC-DOMAIN-01 v0.7) |
-| 기술 결정 상세 | `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.14). 배포·인증 등 구현 결정의 근거(DQ/DA ID) |
+| 기술 결정 상세 | `docs/5-project-principle.md` (DOC-PRINCIPLE-01 v0.15). 배포·인증 등 구현 결정의 근거(DQ/DA ID) |
 | 작성자 / 승인자 | (작성 필요) / (미정) |
 
 **변경 이력**
